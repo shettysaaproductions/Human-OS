@@ -1798,22 +1798,21 @@ export function ChatScreen() {
           </View>
         ) : (
           <View style={[s.header, { borderBottomColor: colors.border }]}>
-            <View style={s.headerLeft}>
+            <TouchableOpacity onPress={() => navigation.navigate('Settings')} style={s.headerLeft} activeOpacity={0.7} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
               <View style={s.novaAvatar}>
                 <Text style={s.novaAvatarText}>N</Text>
               </View>
               <View>
-                <Text style={[s.headerTitle, { color: colors.textPrimary }]}>Nova</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-                  <Text style={[s.headerSubtitle, { color: colors.textSecondary, marginRight: 6 }]}>Your AI companion</Text>
-                  {/* Nova's presence is the SERVER's availability. `presenceService` only tracks
-                      the user's own local app state — the old code rendered the user's own
-                      typing/online/away as Nova's, which was always wrong. Show static 'online'. */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Text style={[s.headerTitle, { color: colors.textPrimary }]}>Nova</Text>
+                  <Text style={{ fontSize: 12, color: colors.textSecondary }}>⚙️</Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 1 }}>
                   <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#22C55E', marginRight: 4 }} />
                   <Text style={{ fontSize: 10, color: colors.textSecondary }}>online</Text>
                 </View>
               </View>
-            </View>
+            </TouchableOpacity>
             <View style={s.headerRight}>
               {/* WhatsApp-style Voice Call Button */}
               <TouchableOpacity
@@ -1822,25 +1821,17 @@ export function ChatScreen() {
                   backgroundColor: 'rgba(34, 197, 94, 0.15)',
                   borderColor: '#22C55E',
                   borderWidth: 1,
-                  borderRadius: 14,
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
+                  borderRadius: 12,
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
                   flexDirection: 'row',
                   alignItems: 'center',
-                  gap: 4,
-                  marginRight: 4
+                  gap: 3,
                 }]}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               >
-                <Text style={{ fontSize: 14 }}>📞</Text>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#22C55E' }}>Call</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setIsLifestyleModalVisible(true)}
-                style={[s.headerBtn, { backgroundColor: 'rgba(139, 92, 246, 0.12)', borderRadius: 8, marginRight: 4 }]}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Text style={s.headerBtnText}>🌟</Text>
+                <Text style={{ fontSize: 13 }}>📞</Text>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#22C55E' }}>Call</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => {
@@ -1848,7 +1839,7 @@ export function ChatScreen() {
                   if (isSearchActive) setSearchQuery('');
                 }}
                 style={[s.headerBtn, isSearchActive && { backgroundColor: 'rgba(139, 92, 246, 0.2)', borderRadius: 8 }]}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               >
                 <Text style={s.headerBtnText}>🔍</Text>
               </TouchableOpacity>
@@ -1866,14 +1857,25 @@ export function ChatScreen() {
                     }}
                   ]
                 );
-              }} style={s.headerBtn}>
+              }} style={s.headerBtn} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
                 <Text style={s.headerBtnText}>✨</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => (navigation as any).navigate('Brain', { screen: 'Graph' })} style={s.headerBtn}>
+              <TouchableOpacity onPress={() => (navigation as any).navigate('Brain', { screen: 'Graph' })} style={s.headerBtn} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
                 <Text style={s.headerBtnText}>🧠</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => navigation.navigate('Settings')} style={s.headerBtn}>
-                <Text style={s.headerBtnText}>⚙️</Text>
+              <TouchableOpacity
+                onPress={() => setIsLifestyleModalVisible(true)}
+                style={[s.headerBtn, { backgroundColor: 'rgba(139, 92, 246, 0.12)', borderRadius: 8 }]}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+              >
+                <Text style={s.headerBtnText}>🌟</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Settings')}
+                style={[s.headerBtn, { backgroundColor: 'rgba(139, 92, 246, 0.2)', borderRadius: 8, paddingHorizontal: 6 }]}
+                hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+              >
+                <Text style={[s.headerBtnText, { fontSize: 18 }]}>⚙️</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2612,11 +2614,11 @@ const s = StyleSheet.create({
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 16, paddingVertical: 12,
+    paddingHorizontal: 12, paddingVertical: 10,
     borderBottomWidth: 1,
     backgroundColor: 'rgba(255,255,255,0.02)'
   },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
   novaAvatar: {
     width: 36, height: 36, borderRadius: 18, backgroundColor: '#8B5CF6',
     alignItems: 'center', justifyContent: 'center'
@@ -2624,9 +2626,9 @@ const s = StyleSheet.create({
   novaAvatarText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
   headerTitle: { fontSize: 16, fontWeight: 'bold' },
   headerSubtitle: { fontSize: 11 },
-  headerRight: { flexDirection: 'row', gap: 4 },
-  headerBtn: { padding: 8 },
-  headerBtnText: { fontSize: 20 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  headerBtn: { padding: 4, alignItems: 'center', justifyContent: 'center' },
+  headerBtnText: { fontSize: 17 },
   listContent: { padding: 16, paddingBottom: 8 },
   bubbleContainer: {
     paddingHorizontal: 16,
