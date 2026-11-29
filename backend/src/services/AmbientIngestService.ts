@@ -54,7 +54,8 @@ export class AmbientIngestService {
 
     try {
       const genAI = new GoogleGenerativeAI(key);
-      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+      const modelName = process.env.GEMINI_CHAT_MODEL || 'gemini-2.0-flash';
+      const model = genAI.getGenerativeModel({ model: modelName });
 
       const result = await model.generateContent([
         {

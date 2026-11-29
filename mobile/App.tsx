@@ -15,6 +15,9 @@ import updateHistory from './src/config/updateHistory.json';
 import { presenceService } from './src/services/presenceService';
 import { AutonomousEyes } from './src/components/AutonomousEyes';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { ambientEarService } from './src/services/ambientEarService';
+import { useAuthStore } from './src/store/useAuthStore';
+import { useSettingsStore } from './src/store/useSettingsStore';
 
 const latestUpdate = updateHistory[0];
 
@@ -22,6 +25,18 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
   const { isDark, colors } = useTheme();
   const [modalVisible, setModalVisible] = useState(false);
   const [modalType, setModalType] = useState<'downloaded' | 'changelog'>('changelog');
+  const user = useAuthStore((s) => s.user);
+  const ambientEarEnabled = useSettingsStore((s) => s.ambientEarEnabled);
+  const privateMode = useSettingsStore((s) => s.privateMode);
+
+  // Auto-start / stop Always-On Ear based on auth + settings
+  useEffect(() => {
+    if (user && ambientEarEnabled && !privateMode) {
+      ambientEarService.start().catch(() => {});
+    } else {
+      ambientEarService.stop().catch(() => {});
+    }
+  }, [user, ambientEarEnabled, privateMode]);
 
   useEffect(() => {
     console.log('APP_VERSION');

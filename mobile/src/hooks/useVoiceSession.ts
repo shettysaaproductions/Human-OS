@@ -48,6 +48,7 @@ import {
   TranscriptEntry,
 } from '../services/voiceService';
 import { useAuthStore } from '../store/useAuthStore';
+import { ambientEarService } from '../services/ambientEarService';
 
 // ── Dynamic imports — guard against missing native modules ───────────────────
 let ExpoAudio: any = null;
@@ -846,6 +847,7 @@ export function useVoiceSession(): UseVoiceSessionReturn {
   // ── Session Lifecycle ──────────────────────────────────────────────────────
 
   const startSession = useCallback(async (voiceNameOverride?: string) => {
+    await ambientEarService.pauseForCall().catch(() => {});
     const voiceName = voiceNameOverride || selectedVoice;
     isIntentionalDisconnectRef.current = false;
     reconnectAttemptsRef.current = 0;
@@ -914,6 +916,7 @@ export function useVoiceSession(): UseVoiceSessionReturn {
     setState('idle');
     const duration = Math.round((Date.now() - sessionStartRef.current) / 1000);
     stopMicStream();
+    ambientEarService.resumeAfterCall().catch(() => {});
 
     if (activePlayerRef.current) {
       try { activePlayerRef.current.pause?.(); } catch (_) {}

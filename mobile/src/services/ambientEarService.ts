@@ -27,6 +27,14 @@ try {
   // Fallback if running outside native Expo environment
 }
 
+let NativeAudioModule: any = null;
+try {
+  NativeAudioModule = ExpoAudio?.AudioModule ?? null;
+  if (!NativeAudioModule?.AudioStream) {
+    NativeAudioModule = require('expo-audio/build/AudioModule').default;
+  }
+} catch {}
+
 const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 function uint8ToBase64(bytes: Uint8Array): string {
@@ -94,19 +102,48 @@ export function zeroOutPcmBuffer(pcm: Int16Array): void {
 
 export class AmbientEarService {
   private isRunning: boolean = false;
+  private isPausedForCall: boolean = false;
   private isProcessingChunk: boolean = false;
-  private mockAudioInterval: any = null;
+  private audioStream: any = null;
+  private sampleAccumulator: number[] = [];
+
+  public async pauseForCall(): Promise<void> {
+    this.isPausedForCall = true;
+    await this.stop();
+  }
+
+  public async resumeAfterCall(): Promise<void> {
+    this.isPausedForCall = false;
+    await this.start();
+  }
 
   public async start(): Promise<void> {
     const { ambientEarEnabled, privateMode } = useSettingsStore.getState();
-    if (!ambientEarEnabled || privateMode) {
-      console.log('[AmbientEarService] Start suppressed: Ambient Ear disabled or Private Mode active.');
+    if (!ambientEarEnabled || privateMode || this.isPausedForCall) {
+      console.log('[AmbientEarService] Start suppressed: disabled, Private Mode, or active call.');
       return;
     }
 
     if (this.isRunning) return;
 
     try {
+      // 0. Ensure microphone permission is granted
+      if (ExpoAudio?.requestRecordingPermissionsAsync) {
+        const perm = await ExpoAudio.requestRecordingPermissionsAsync();
+        if (!perm?.granted) {
+          console.warn('[AmbientEarService] Microphone permission not granted.');
+          return;
+        }
+      }
+
+      if (ExpoAudio?.setAudioModeAsync) {
+        ExpoAudio.setAudioModeAsync({
+          playsInSilentMode: true,
+          allowsRecording: true,
+          interruptionMode: 'mixWithOthers',
+        }).catch(() => {});
+      }
+
       // 1. Start Android Foreground Service with status-bar notification
       if (Platform.OS === 'android' && NovaEarModule?.startForegroundService) {
         await NovaEarModule.startForegroundService();
@@ -118,7 +155,36 @@ export class AmbientEarService {
 
       // 2. Initialize VAD and Speaker Verification models
       vadService.reset();
+      this.sampleAccumulator = [];
       await speakerVerificationService.loadEnrolledVoiceprint();
+
+      // 3. Start live 16kHz mono AudioStream and feed 512-sample chunks to Silero VAD
+      if (NativeAudioModule?.AudioStream) {
+        const stream = new NativeAudioModule.AudioStream({
+          sampleRate: 16000,
+          channels: 1,
+          encoding: 'float32',
+        });
+
+        stream.addListener('audioStreamBuffer', (buffer: any) => {
+          if (!this.isRunning || !buffer?.data) return;
+          const float32 = new Float32Array(buffer.data as ArrayBuffer);
+          for (let i = 0; i < float32.length; i++) {
+            const s = Math.max(-1, Math.min(1, float32[i]));
+            this.sampleAccumulator.push(s < 0 ? Math.round(s * 0x8000) : Math.round(s * 0x7fff));
+          }
+          while (this.sampleAccumulator.length >= 512) {
+            const frame = new Int16Array(this.sampleAccumulator.splice(0, 512));
+            this.feedPcmFrame(frame).catch(() => {});
+          }
+        });
+
+        await stream.start();
+        this.audioStream = stream;
+        console.log('[AmbientEarService] Live 16kHz AudioStream started ✓');
+      } else {
+        console.warn('[AmbientEarService] AudioModule.AudioStream unavailable.');
+      }
 
       console.log('[AmbientEarService] Nova Ear Active — In-memory ring buffer listening.');
     } catch (err) {
@@ -128,14 +194,17 @@ export class AmbientEarService {
   }
 
   public async stop(): Promise<void> {
-    if (!this.isRunning) return;
+    if (!this.isRunning && !this.audioStream) return;
 
     this.isRunning = false;
     vadService.reset();
+    this.sampleAccumulator = [];
 
-    if (this.mockAudioInterval) {
-      clearInterval(this.mockAudioInterval);
-      this.mockAudioInterval = null;
+    if (this.audioStream) {
+      try {
+        await this.audioStream.stop();
+      } catch (_) {}
+      this.audioStream = null;
     }
 
     try {
@@ -209,12 +278,23 @@ export class AmbientEarService {
       // Case B: Boss speech (solo thinking, song idea, note, reminder)
       // Dispatches to /api/ambient/ingest for Gemini 3.8 compression & memory extraction
       try {
-        await api.post('/ambient/ingest', {
+        const res = await api.post('/ambient/ingest', {
           audio_base64: wavBase64,
           mime_type: 'audio/wav',
           speaker: 'boss',
           mode: 'memo',
         });
+        const transcript = String(res?.data?.transcript || '').trim();
+        if (transcript && /\bnova\b/i.test(transcript)) {
+          // Boss directly addressed Nova ("Nova, can you do this?") — send to Nova Chat so she responds!
+          try {
+            const { useChatStore } = require('../store/useChatStore');
+            const sendMsg = useChatStore.getState()?.sendMessage;
+            if (typeof sendMsg === 'function') {
+              sendMsg(transcript);
+            }
+          } catch (_) {}
+        }
         console.log('[AmbientEarService] Boss ambient utterance successfully ingested & compressed. Raw audio dropped.');
       } catch (err: any) {
         console.error('[AmbientEarService] Failed to ingest Boss ambient audio:', err?.message);
