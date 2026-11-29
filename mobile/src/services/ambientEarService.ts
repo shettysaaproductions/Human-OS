@@ -108,6 +108,8 @@ export class AmbientEarService {
   private audioStream: any = null;
   private sampleAccumulator: number[] = [];
   private checkInTimer: ReturnType<typeof setTimeout> | null = null;
+  private receivedBuffersCount: number = 0;
+  private uploadedUtterancesCount: number = 0;
 
   public async pauseForCall(): Promise<void> {
     this.isPausedForCall = true;
@@ -183,13 +185,19 @@ export class AmbientEarService {
         }).catch(() => {});
       }
 
-      // 1. Start Android Foreground Service with status-bar notification
+      // 1. Start Android Foreground Service with status-bar notification (non-fatal if OS blocks it)
       if (Platform.OS === 'android' && NovaEarModule?.startForegroundService) {
-        await NovaEarModule.startForegroundService();
-        console.log('[AmbientEarService] Native Android foreground service started.');
+        try {
+          await NovaEarModule.startForegroundService();
+          console.log('[AmbientEarService] Native Android foreground service started.');
+        } catch (fgErr: any) {
+          console.warn('[AmbientEarService] Foreground service skipped (non-fatal):', fgErr?.message);
+        }
       }
 
       this.isRunning = true;
+      this.receivedBuffersCount = 0;
+      this.uploadedUtterancesCount = 0;
       DeviceEventEmitter.emit(EVENT_NOVA_EAR_STATE_CHANGED, { isRunning: true });
 
       // 2. Initialize VAD and Speaker Verification models
@@ -207,6 +215,10 @@ export class AmbientEarService {
 
         stream.addListener('audioStreamBuffer', (buffer: any) => {
           if (!this.isRunning || !buffer?.data) return;
+          if (this.receivedBuffersCount === 0) {
+            DeviceEventEmitter.emit(EVENT_NOVA_EAR_INGESTED, { status: 'mic_live' });
+          }
+          this.receivedBuffersCount++;
           const float32 = new Float32Array(buffer.data as ArrayBuffer);
           for (let i = 0; i < float32.length; i++) {
             const s = Math.max(-1, Math.min(1, float32[i]));
@@ -223,12 +235,21 @@ export class AmbientEarService {
         console.log('[AmbientEarService] Live 16kHz AudioStream started ✓');
       } else {
         console.warn('[AmbientEarService] AudioModule.AudioStream unavailable.');
+        DeviceEventEmitter.emit(EVENT_NOVA_EAR_INGESTED, {
+          status: 'error',
+          reason: 'AudioStream native module unavailable',
+        });
       }
 
       console.log('[AmbientEarService] Nova Ear Active — In-memory ring buffer listening.');
-    } catch (err) {
+    } catch (err: any) {
       console.error('[AmbientEarService] Failed to start ambient ear service:', err);
       this.isRunning = false;
+      DeviceEventEmitter.emit(EVENT_NOVA_EAR_STATE_CHANGED, { isRunning: false });
+      DeviceEventEmitter.emit(EVENT_NOVA_EAR_INGESTED, {
+        status: 'error',
+        reason: err?.message || 'Failed to start mic',
+      });
     }
   }
 
@@ -261,6 +282,14 @@ export class AmbientEarService {
         zeroOutPcmBuffer(pendingUtterance);
         this.isProcessingChunk = false;
       }
+    } else if (this.uploadedUtterancesCount === 0) {
+      DeviceEventEmitter.emit(EVENT_NOVA_EAR_INGESTED, {
+        status: 'error',
+        reason:
+          this.receivedBuffersCount === 0
+            ? 'No audio frames received from mic'
+            : 'Mic heard audio, but no speech triggered VAD',
+      });
     }
 
     try {
@@ -322,6 +351,7 @@ export class AmbientEarService {
    * Routes completed utterance based on Boss vs Bystander speaker verification
    */
   private async handleCompletedUtterance(pcm: Int16Array): Promise<void> {
+    this.uploadedUtterancesCount++;
     console.log(`[AmbientEarService] Utterance detected (${pcm.length} samples, ${(pcm.length / 16000).toFixed(2)}s). Verifying speaker...`);
     DeviceEventEmitter.emit(EVENT_NOVA_EAR_INGESTED, {
       status: 'speech_detected',
