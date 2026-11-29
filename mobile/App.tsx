@@ -17,6 +17,7 @@ import { AutonomousEyes } from './src/components/AutonomousEyes';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { ambientEarService } from './src/services/ambientEarService';
 import { useAuthStore } from './src/store/useAuthStore';
+import { useSettingsStore } from './src/store/useSettingsStore';
 
 const latestUpdate = updateHistory[0];
 
@@ -25,12 +26,81 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
   const [modalVisible, setModalVisible] = useState(false);
   const [modalType, setModalType] = useState<'downloaded' | 'changelog'>('changelog');
   const user = useAuthStore((s) => s.user);
+  const ambientEarEnabled = useSettingsStore((s) => s.ambientEarEnabled);
+  const privateMode = useSettingsStore((s) => s.privateMode);
+  const checkInStateRef = useRef<{ msgId: string; count: number; lastRunAt: number }>({
+    msgId: '',
+    count: 0,
+    lastRunAt: 0,
+  });
 
-  // Ambient all-time / auto-check-in listening disabled to preserve API tokens.
-  // Ensure any active ambient ear capture stays stopped; voice works on-demand via Voice Call.
+  // Token-Safe Outreach Check-In Cadence:
+  // Normal state = IDLE (0% mic/camera, 0 tokens).
+  // 1. If Nova's latest message is ignored for >= 15 minutes -> record 1 minute (+ vision snap if enabled).
+  // 2. Wait 30 minutes gap -> if still ignored, record 1 minute again.
+  // 3. Hard cap at 2 check-ins per unanswered message so tokens never exhaust overnight.
   useEffect(() => {
-    ambientEarService.stop().catch(() => {});
-  }, [user]);
+    if (!user || !ambientEarEnabled || privateMode) {
+      ambientEarService.stop().catch(() => {});
+      return;
+    }
+
+    const INITIAL_IGNORE_MS = 15 * 60 * 1000;
+    const FOLLOWUP_GAP_MS = 30 * 60 * 1000;
+    const CHECKIN_DURATION_MS = 60 * 1000;
+    const MAX_CHECKINS_PER_MESSAGE = 2;
+
+    const checkForUnansweredOutreach = () => {
+      try {
+        const { messages } = useChatStore.getState();
+        if (!messages || messages.length === 0) return;
+
+        let latestMsg = messages[0];
+        let latestTs = Date.parse(latestMsg.timestamp || latestMsg.created_at || '') || 0;
+        for (let i = 1; i < messages.length; i++) {
+          const m = messages[i];
+          if (m.isSystemMessage) continue;
+          const ts = Date.parse(m.timestamp || m.created_at || '') || 0;
+          if (ts >= latestTs) {
+            latestTs = ts;
+            latestMsg = m;
+          }
+        }
+
+        if (!latestMsg || latestMsg.isSystemMessage || latestMsg.role !== 'assistant' || !latestTs) {
+          return;
+        }
+
+        const state = checkInStateRef.current;
+        if (state.msgId !== latestMsg.id) {
+          state.msgId = latestMsg.id;
+          state.count = 0;
+          state.lastRunAt = 0;
+        }
+
+        if (state.count >= MAX_CHECKINS_PER_MESSAGE) {
+          return;
+        }
+
+        const now = Date.now();
+        const elapsedSinceMsg = now - latestTs;
+
+        if (state.count === 0 && elapsedSinceMsg >= INITIAL_IGNORE_MS) {
+          state.count = 1;
+          state.lastRunAt = now;
+          ambientEarService.runIgnoreCheckInWindow(CHECKIN_DURATION_MS, true).catch(() => {});
+        } else if (state.count === 1 && now - state.lastRunAt >= FOLLOWUP_GAP_MS) {
+          state.count = 2;
+          state.lastRunAt = now;
+          ambientEarService.runIgnoreCheckInWindow(CHECKIN_DURATION_MS, true).catch(() => {});
+        }
+      } catch {}
+    };
+
+    checkForUnansweredOutreach();
+    const interval = setInterval(checkForUnansweredOutreach, 60 * 1000);
+    return () => clearInterval(interval);
+  }, [user, ambientEarEnabled, privateMode]);
 
   useEffect(() => {
     console.log('APP_VERSION');

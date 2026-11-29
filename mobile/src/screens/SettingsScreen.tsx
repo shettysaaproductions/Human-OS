@@ -468,8 +468,8 @@ export function SettingsScreen() {
               <Text style={[st.rowSub, { color: colors.textSecondary }]}>
                 {ambientEarEnabled
                   ? isCheckInRunning
-                    ? 'Listening now (bounded check-in window)...'
-                    : 'Armed · Idle until 15m unanswered outreach'
+                    ? 'Listening now (1 min bounded check-in)...'
+                    : 'Armed · 15m ignored → 1m check-in, +30m gap → 1m (max 2)'
                   : 'Off'}
               </Text>
             </View>
