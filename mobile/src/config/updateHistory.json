@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.3.44-beta",
+    "date": "2026-11-29",
+    "title": "⚙️ Direct Settings Access & Voiceprint Setup",
+    "message": [
+      "Settings Navigation: Dedicated prominent ⚙️ Settings pill button is now pinned directly at the top of the chat.",
+      "Multi-Way Access: Tap Nova's avatar or type 'settings' in the message bar to open settings instantly from anywhere.",
+      "Voice & Context: Directly enroll your Boss Voiceprint and activate Always-On Ambient Ear and Smart Eye Visual Context.",
+      "Seamless OTA: Updates now feature an instant 1-tap reload button."
+    ]
+  },
+  {
     "version": "0.3.43-beta",
     "date": "2026-09-22",
     "title": "🔒 Security Hardening, 8× Faster Pulse & KG Entity Merge",

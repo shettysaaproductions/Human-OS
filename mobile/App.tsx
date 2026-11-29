@@ -43,8 +43,8 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
       const type = data?.type;
 
       if (type === 'nova_update') {
-        // User tapped the update notification on the notification plate: show changelog details immediately
-        setModalType('changelog');
+        // User tapped the update notification on the notification plate: show restart prompt immediately
+        setModalType('downloaded');
         setModalVisible(true);
         return;
       }
@@ -111,8 +111,8 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
               trigger: null,
             });
           } catch {}
-          // Show update-ready popup (only if user is not already reading changelog)
-          setModalType(prev => (prev === 'changelog' ? prev : 'downloaded'));
+          // Show update-ready popup to prompt immediate restart
+          setModalType('downloaded');
           setModalVisible(true);
         }
       } catch (e: any) {

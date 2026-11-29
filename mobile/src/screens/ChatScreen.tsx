@@ -1308,6 +1308,14 @@ export function ChatScreen() {
     const currentImage = selectedImageRef.current;
     const textToEvaluate = typeof overrideText === 'string' ? overrideText : inputTextRef.current;
     if (!textToEvaluate.trim() && !currentImage) return;
+
+    // Command intercept: fail-safe instant access to settings via chat
+    const lowerTrim = textToEvaluate.trim().toLowerCase();
+    if (lowerTrim === '/settings' || lowerTrim === 'settings' || lowerTrim === 'open settings' || lowerTrim === '/setting') {
+      setInputText('');
+      navigation.navigate('Settings');
+      return;
+    }
     
     presenceService.onMessageSent();
     
@@ -1814,6 +1822,27 @@ export function ChatScreen() {
               </View>
             </TouchableOpacity>
             <View style={s.headerRight}>
+              {/* Settings Pill Button - Always Visible First */}
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Settings')}
+                style={[s.headerBtn, {
+                  backgroundColor: 'rgba(139, 92, 246, 0.2)',
+                  borderColor: '#8B5CF6',
+                  borderWidth: 1,
+                  borderRadius: 12,
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 3,
+                }]}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                accessibilityLabel="Open Settings"
+              >
+                <Text style={{ fontSize: 13 }}>⚙️</Text>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textPrimary }}>Settings</Text>
+              </TouchableOpacity>
+
               {/* WhatsApp-style Voice Call Button */}
               <TouchableOpacity
                 onPress={() => setIsVoiceModeVisible(true)}
@@ -1833,21 +1862,14 @@ export function ChatScreen() {
                 <Text style={{ fontSize: 13 }}>📞</Text>
                 <Text style={{ fontSize: 11, fontWeight: '700', color: '#22C55E' }}>Call</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => {
-                  setIsSearchActive(prev => !prev);
-                  if (isSearchActive) setSearchQuery('');
-                }}
-                style={[s.headerBtn, isSearchActive && { backgroundColor: 'rgba(139, 92, 246, 0.2)', borderRadius: 8 }]}
-                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-              >
-                <Text style={s.headerBtnText}>🔍</Text>
-              </TouchableOpacity>
+
+              {/* New Chat Button */}
               <TouchableOpacity onPress={() => {
                 Alert.alert(
                   "New Chat",
                   "Start a fresh conversation? Your old messages are safely saved.",
                   [
+                    { text: "Cancel", style: "cancel" },
                     { text: "Start", onPress: () => {
                       setIsSearchActive(false);
                       setSearchQuery('');
@@ -1860,22 +1882,29 @@ export function ChatScreen() {
               }} style={s.headerBtn} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
                 <Text style={s.headerBtnText}>✨</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => (navigation as any).navigate('Brain', { screen: 'Graph' })} style={s.headerBtn} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
-                <Text style={s.headerBtnText}>🧠</Text>
-              </TouchableOpacity>
+
+              {/* Overflow Menu: Brain Graph, Lifestyle, Search, Settings */}
               <TouchableOpacity
-                onPress={() => setIsLifestyleModalVisible(true)}
-                style={[s.headerBtn, { backgroundColor: 'rgba(139, 92, 246, 0.12)', borderRadius: 8 }]}
-                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-              >
-                <Text style={s.headerBtnText}>🌟</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => navigation.navigate('Settings')}
-                style={[s.headerBtn, { backgroundColor: 'rgba(139, 92, 246, 0.2)', borderRadius: 8, paddingHorizontal: 6 }]}
+                onPress={() => {
+                  Alert.alert(
+                    "Nova Menu",
+                    "Choose an option:",
+                    [
+                      { text: "⚙️ Settings & Voiceprint", onPress: () => navigation.navigate('Settings') },
+                      { text: "🧠 Brain Knowledge Graph", onPress: () => (navigation as any).navigate('Brain', { screen: 'Graph' }) },
+                      { text: "🌟 Lifestyle & Daily Feed", onPress: () => setIsLifestyleModalVisible(true) },
+                      { text: isSearchActive ? "❌ Close Search" : "🔍 Search Messages", onPress: () => {
+                        setIsSearchActive(prev => !prev);
+                        if (isSearchActive) setSearchQuery('');
+                      }},
+                      { text: "Close", style: "cancel" }
+                    ]
+                  );
+                }}
+                style={[s.headerBtn, { paddingHorizontal: 6 }]}
                 hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               >
-                <Text style={[s.headerBtnText, { fontSize: 18 }]}>⚙️</Text>
+                <Text style={[s.headerBtnText, { fontSize: 18, fontWeight: 'bold' }]}>⋮</Text>
               </TouchableOpacity>
             </View>
           </View>
