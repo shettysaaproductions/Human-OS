@@ -37,7 +37,7 @@ export const useSettingsStore = create<SettingsState>()(
       setLanguage: (lang) => set({ language: lang }),
       visualContextModeEnabled: false, // Default to explicit opt-in only
       setVisualContextModeEnabled: (enabled) => set({ visualContextModeEnabled: enabled }),
-      ambientEarEnabled: true,
+      ambientEarEnabled: false,
       setAmbientEarEnabled: (enabled) => set({ ambientEarEnabled: enabled }),
       voiceprintEnrolled: false,
       setVoiceprintEnrolled: (enrolled) => set({ voiceprintEnrolled: enrolled }),

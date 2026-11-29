@@ -74,14 +74,17 @@ export class AmbientIngestService {
       };
     }
 
-    try {
-      const genAI = new GoogleGenerativeAI(key);
-      const modelName = process.env.GEMINI_CHAT_MODEL || 'gemini-2.0-flash';
-      const model = genAI.getGenerativeModel({
-        model: modelName,
-        generationConfig: { responseMimeType: 'application/json' },
-      });
+    const candidateModels = Array.from(
+      new Set([
+        process.env.GEMINI_CHAT_MODEL || 'gemini-3.8-flash',
+        'gemini-3.8-flash',
+        'gemini-3.7-flash',
+        'gemini-3.5-flash',
+        'gemini-2.5-flash',
+      ])
+    );
 
+    try {
       const prompt = [
         'Analyze this ambient audio clip recorded near a user\'s phone.',
         'Return a JSON object with exact keys:',
@@ -95,17 +98,38 @@ export class AmbientIngestService {
         '- "extracted_fact": if the speaker clearly states a personal preference, fact, or plan (e.g. "My favorite fruit is watermelon"), return {"key": "favorite_fruit", "value": "watermelon", "memory_type": "preferences"}, else null.',
       ].join('\n');
 
-      const result = await model.generateContent([
-        { text: prompt },
-        {
-          inlineData: {
-            data: audioBase64,
-            mimeType,
-          },
-        },
-      ]);
+      let raw = '';
+      let lastErr: any = null;
+      for (const modelName of candidateModels) {
+        const attemptKey = geminiPool.getNextKey() || key;
+        try {
+          const genAI = new GoogleGenerativeAI(attemptKey);
+          const model = genAI.getGenerativeModel({
+            model: modelName,
+            generationConfig: { responseMimeType: 'application/json' },
+          });
 
-      const raw = result.response.text().trim();
+          const result = await model.generateContent([
+            { text: prompt },
+            {
+              inlineData: {
+                data: audioBase64,
+                mimeType,
+              },
+            },
+          ]);
+          raw = result.response.text().trim();
+          if (raw) break;
+        } catch (modelErr: any) {
+          lastErr = modelErr;
+          logger.warn('[AmbientIngestService] Audio model attempt failed', {
+            model: modelName,
+            error: modelErr?.message?.slice(0, 120),
+          });
+        }
+      }
+
+      if (!raw) throw lastErr || new Error('All Gemini audio models failed');
       const parsed = JSON.parse(raw) as Partial<AmbientClassification>;
       const transcript = String(parsed.transcript || '').trim();
       const sourceType =

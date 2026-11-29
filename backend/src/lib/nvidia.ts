@@ -21,8 +21,10 @@
  */
 
 import OpenAI from 'openai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import { config } from '../config';
 import { logger } from './logger';
+import { geminiPool } from './geminiPool';
 
 const NVIDIA_TIMEOUT_MS = 55_000; // 55s — 49B Nemotron needs 20-40s on free tier
 
@@ -512,6 +514,70 @@ function buildPayload(messages: any[], options?: ChatOptions, attempt: number = 
 
 // ── Internal executor (region + optional failover) ───────────────────────────
 
+const GEMINI_FAILOVER_MODELS = Array.from(
+  new Set([
+    process.env.GEMINI_CHAT_MODEL || 'gemini-3.8-flash',
+    'gemini-3.8-flash',
+    'gemini-3.7-flash',
+    'gemini-3.5-flash',
+    'gemini-2.5-flash',
+  ])
+);
+
+async function completeWithGeminiFallback(
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+  options?: ChatOptions,
+): Promise<string> {
+  const apiKey = geminiPool.getNextKey() || process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('No Gemini API key available for failover');
+  }
+
+  const systemParts = messages
+    .filter((m) => m.role === 'system' && m.content)
+    .map((m) => m.content);
+  const chatTurns = messages
+    .filter((m) => m.role !== 'system' && m.content)
+    .map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    }));
+
+  if (chatTurns.length === 0) {
+    chatTurns.push({ role: 'user', parts: [{ text: 'Hello' }] });
+  }
+
+  let lastErr: any = null;
+  for (const modelName of GEMINI_FAILOVER_MODELS) {
+    const key = geminiPool.getNextKey() || apiKey;
+    try {
+      const genAI = new GoogleGenerativeAI(key);
+      const model = genAI.getGenerativeModel({
+        model: modelName,
+        ...(systemParts.length > 0 ? { systemInstruction: systemParts.join('\n\n') } : {}),
+        generationConfig: {
+          ...(options?.maxTokens ? { maxOutputTokens: options.maxTokens } : {}),
+          ...(options?.temperature !== undefined ? { temperature: options.temperature } : {}),
+          ...(options?.response_format?.type === 'json_object' ? { responseMimeType: 'application/json' } : {}),
+        },
+      });
+      const res = await model.generateContent({ contents: chatTurns });
+      const text = res.response.text()?.trim();
+      if (text) {
+        logger.info('[NVIDIA->GeminiFailover] Reply generated', { model: modelName });
+        return text;
+      }
+    } catch (err: any) {
+      lastErr = err;
+      logger.warn('[NVIDIA->GeminiFailover] Model attempt failed', {
+        model: modelName,
+        error: err?.message?.slice(0, 120),
+      });
+    }
+  }
+  throw lastErr || new Error('All Gemini failover models failed');
+}
+
 async function executeWithFailover(
   primary: BrainRegion,
   fallback: BrainRegion | null,
@@ -543,7 +609,15 @@ async function executeWithFailover(
         return await run(fallback);
       } catch (fallbackErr: any) {
         logger.error(`[Brain:${fallback.name}] Failover also failed`, { error: fallbackErr.message });
-        // Fall through to dev mock or throw
+        // Fall through to Gemini failover / dev mock
+      }
+    }
+
+    if (process.env.NODE_ENV !== 'test' && (geminiPool.getNextKey() || process.env.GEMINI_API_KEY)) {
+      try {
+        return await completeWithGeminiFallback(messages, options);
+      } catch (geminiErr: any) {
+        logger.error('[NVIDIA->GeminiFailover] All Gemini models failed', { error: geminiErr?.message });
       }
     }
 
@@ -673,15 +747,23 @@ export async function* stream(
       return await client.chat.completions.create(payload, { signal }) as any;
     }, streamTimeoutMs);
   } catch (frontalErr: any) {
-    if (!fallback) throw frontalErr;
-    logger.warn(`[Brain:${primary.name}] Streaming failed, falling over to reserve`, { error: frontalErr.message });
-    try {
-      stream = await fallback.execute(async (client, signal) => {
-        return await client.chat.completions.create(payload, { signal }) as any;
-      }, streamTimeoutMs);
-    } catch (reserveErr: any) {
-      logger.error('[Brain:reserve] Streaming failover also failed', { error: reserveErr.message });
-      throw reserveErr;
+    if (fallback) {
+      logger.warn(`[Brain:${primary.name}] Streaming failed, falling over to reserve`, { error: frontalErr.message });
+      try {
+        stream = await fallback.execute(async (client, signal) => {
+          return await client.chat.completions.create(payload, { signal }) as any;
+        }, streamTimeoutMs);
+      } catch (reserveErr: any) {
+        logger.error('[Brain:reserve] Streaming failover also failed', { error: reserveErr.message });
+      }
+    }
+    if (!stream) {
+      if (process.env.NODE_ENV !== 'test' && (geminiPool.getNextKey() || process.env.GEMINI_API_KEY)) {
+        const text = await completeWithGeminiFallback(messages, options);
+        yield text;
+        return;
+      }
+      throw frontalErr;
     }
   }
 
