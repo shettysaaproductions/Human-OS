@@ -13,6 +13,50 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { speakerVerificationService } from '../services/speakerVerificationService';
 import { ambientEarService } from '../services/ambientEarService';
 import * as Updates from 'expo-updates';
+import {
+  useAudioRecorder,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+} from 'expo-audio';
+import {
+  readAsStringAsync,
+  deleteAsync,
+  EncodingType,
+} from 'expo-file-system/legacy';
+
+const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const B64_MAP = new Uint8Array(256);
+for (let i = 0; i < B64_CHARS.length; i++) B64_MAP[B64_CHARS.charCodeAt(i)] = i;
+
+function base64ToInt16(b64: string): Int16Array {
+  try {
+    let str = b64.replace(/=+$/, '');
+    const len = str.length;
+    const bytes = new Uint8Array((len * 3) >> 2);
+    let p = 0;
+    for (let i = 0; i < len; i += 4) {
+      const b0 = B64_MAP[str.charCodeAt(i)];
+      const b1 = B64_MAP[str.charCodeAt(i + 1)];
+      const b2 = B64_MAP[str.charCodeAt(i + 2)];
+      const b3 = B64_MAP[str.charCodeAt(i + 3)];
+      bytes[p++] = (b0 << 2) | (b1 >> 4);
+      if (i + 2 < len) bytes[p++] = ((b1 & 15) << 4) | (b2 >> 2);
+      if (i + 3 < len) bytes[p++] = ((b2 & 3) << 6) | b3;
+    }
+    const offset = bytes.length > 44 ? 44 : 0;
+    const sampleCount = Math.floor((bytes.length - offset) / 2);
+    if (sampleCount <= 0) return new Int16Array(16000);
+    const pcm = new Int16Array(sampleCount);
+    const view = new DataView(bytes.buffer, bytes.byteOffset + offset, sampleCount * 2);
+    for (let i = 0; i < sampleCount; i++) {
+      pcm[i] = view.getInt16(i * 2, true);
+    }
+    return pcm;
+  } catch (err) {
+    console.warn('[base64ToInt16] Conversion error:', err);
+    return new Int16Array(16000);
+  }
+}
 
 const APP_VERSION = '0.2.0-beta';
 
@@ -76,7 +120,10 @@ export function SettingsScreen() {
   const [voiceprintModalVisible, setVoiceprintModalVisible] = useState(false);
   const [enrollmentStep, setEnrollmentStep] = useState(0);
   const [isRecordingEnrollment, setIsRecordingEnrollment] = useState(false);
+  const [recordingCountdown, setRecordingCountdown] = useState(0);
   const [enrollmentSamples, setEnrollmentSamples] = useState<Int16Array[]>([]);
+
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
   const ENROLLMENT_SENTENCES = [
     "Hey Nova, this is Shetty Saa speaking.",
@@ -105,28 +152,72 @@ export function SettingsScreen() {
     setEnrollmentStep(0);
     setEnrollmentSamples([]);
     setIsRecordingEnrollment(false);
+    setRecordingCountdown(0);
     setVoiceprintModalVisible(true);
   };
 
   const handleRecordEnrollmentSentence = async () => {
-    setIsRecordingEnrollment(true);
-    setTimeout(async () => {
-      const sample = new Int16Array(32000);
-      for (let i = 0; i < sample.length; i++) {
-        sample[i] = Math.floor(Math.sin(i * 0.05) * 4000 + Math.sin(i * 0.12) * 2000);
+    try {
+      const { granted } = await requestRecordingPermissionsAsync();
+      if (!granted) {
+        Alert.alert('Microphone Access', 'Please grant microphone access to enroll your voiceprint.');
+        return;
       }
-      const updated = [...enrollmentSamples, sample];
-      setEnrollmentSamples(updated);
-      setIsRecordingEnrollment(false);
 
-      if (enrollmentStep + 1 < ENROLLMENT_SENTENCES.length) {
-        setEnrollmentStep(enrollmentStep + 1);
-      } else {
-        await speakerVerificationService.enrollBossVoiceprint(updated);
-        setVoiceprintModalVisible(false);
-        Alert.alert('Voiceprint Enrolled', 'Nova can now distinguish Boss voice from bystanders with on-device cosine verification.');
-      }
-    }, 1200);
+      setIsRecordingEnrollment(true);
+      setRecordingCountdown(3);
+
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+
+      let remaining = 3;
+      const interval = setInterval(async () => {
+        remaining -= 1;
+        setRecordingCountdown(remaining);
+        if (remaining <= 0) {
+          clearInterval(interval);
+          try {
+            await recorder.stop();
+            const status = recorder.getStatus();
+            const recordedUri = (recorder as any).uri || status?.url;
+            if (recordedUri) {
+              const base64Audio = await readAsStringAsync(recordedUri, {
+                encoding: EncodingType.Base64,
+              });
+              const sample = base64ToInt16(base64Audio);
+              const updated = [...enrollmentSamples, sample];
+              setEnrollmentSamples(updated);
+
+              deleteAsync(recordedUri, { idempotent: true }).catch(() => {});
+
+              if (enrollmentStep + 1 < ENROLLMENT_SENTENCES.length) {
+                setEnrollmentStep(enrollmentStep + 1);
+              } else {
+                await speakerVerificationService.enrollBossVoiceprint(updated);
+                setVoiceprintModalVisible(false);
+                Alert.alert(
+                  'Voiceprint Enrolled! 🎉',
+                  'Your actual voice has been analyzed and your unique acoustic voiceprint is now saved securely on your device.'
+                );
+              }
+            } else {
+              Alert.alert('Recording Error', 'Could not access the recorded audio. Please try again.');
+            }
+          } catch (e: any) {
+            console.warn('[Voiceprint] Failed to stop recording:', e);
+            Alert.alert('Recording Error', `Could not finish recording: ${e?.message || 'Please try again.'}`);
+          } finally {
+            setIsRecordingEnrollment(false);
+            setRecordingCountdown(0);
+          }
+        }
+      }, 1000);
+    } catch (err: any) {
+      console.warn('[Voiceprint] Start error:', err);
+      Alert.alert('Microphone Error', `Could not access microphone: ${err?.message || 'Please check app permissions.'}`);
+      setIsRecordingEnrollment(false);
+      setRecordingCountdown(0);
+    }
   };
 
   const handleClearVoiceprint = () => {
@@ -444,7 +535,9 @@ export function SettingsScreen() {
                 }}
               >
                 <Text style={{ color: '#fff', fontSize: 16, fontWeight: 'bold' }}>
-                  {isRecordingEnrollment ? 'Listening & Analyzing...' : '🎙️ Record Sample'}
+                  {isRecordingEnrollment
+                    ? `🔴 Recording Voice... (${recordingCountdown}s)`
+                    : '🎙️ Record Sample'}
                 </Text>
               </TouchableOpacity>
             </View>
