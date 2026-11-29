@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Switch, Alert, Linking, Modal, FlatList, TextInput
+  Switch, Alert, Linking, Modal, FlatList, TextInput, DeviceEventEmitter
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -11,7 +11,7 @@ import { useChatStore } from '../store/useChatStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { speakerVerificationService } from '../services/speakerVerificationService';
-import { ambientEarService } from '../services/ambientEarService';
+import { ambientEarService, EVENT_NOVA_EAR_STATE_CHANGED, EVENT_NOVA_EAR_INGESTED } from '../services/ambientEarService';
 import * as Updates from 'expo-updates';
 import * as ExpoAudio from 'expo-audio';
 
@@ -89,9 +89,32 @@ export function SettingsScreen() {
 
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [enrollmentAudioLevel, setEnrollmentAudioLevel] = useState(0);
+  const [isCheckInRunning, setIsCheckInRunning] = useState(false);
+  const [lastAmbientStatus, setLastAmbientStatus] = useState<string>('');
   const enrollmentStreamRef = useRef<any>(null);
   const enrollmentPcmRef = useRef<number[]>([]);
   const enrollmentTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    const s1 = DeviceEventEmitter.addListener(EVENT_NOVA_EAR_STATE_CHANGED, (data: any) => {
+      setIsCheckInRunning(Boolean(data?.isRunning));
+    });
+    const s2 = DeviceEventEmitter.addListener(EVENT_NOVA_EAR_INGESTED, (data: any) => {
+      if (data?.status === 'processed') {
+        setLastAmbientStatus(`Saved (${data.speaker}): "${data.transcript}"`);
+      } else if (data?.status === 'ignored') {
+        setLastAmbientStatus(`Filtered (${data.reason || 'noise'})`);
+      } else if (data?.status === 'deduplicated') {
+        setLastAmbientStatus(`Duplicate skipped: "${data.transcript}"`);
+      } else if (data?.status === 'error') {
+        setLastAmbientStatus(`Upload error: ${data.reason}`);
+      }
+    });
+    return () => {
+      s1.remove();
+      s2.remove();
+    };
+  }, []);
 
   const ENROLLMENT_SENTENCES = [
     "Hey Nova, this is Shetty Saa speaking.",
@@ -114,6 +137,7 @@ export function SettingsScreen() {
     setIsRecordingEnrollment(false);
     setRecordingSeconds(0);
     setEnrollmentAudioLevel(0);
+    ambientEarService.resumeAfterCall().catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -436,9 +460,13 @@ export function SettingsScreen() {
           {/* Ambient Ear Switch */}
           <View style={st.row}>
             <View style={{ flex: 1, marginRight: 12 }}>
-              <Text style={[st.rowLabel, { color: colors.textPrimary }]}>Ambient Ear (VAD + Boss ID)</Text>
+              <Text style={[st.rowLabel, { color: colors.textPrimary }]}>Ambient Ear (Smart Check-In)</Text>
               <Text style={[st.rowSub, { color: colors.textSecondary }]}>
-                {ambientEarEnabled ? 'Active · Persistent Foreground Service' : 'Off'}
+                {ambientEarEnabled
+                  ? isCheckInRunning
+                    ? 'Listening now (bounded check-in window)...'
+                    : 'Armed · Idle until 15m unanswered outreach'
+                  : 'Off'}
               </Text>
             </View>
             <Switch
@@ -448,6 +476,32 @@ export function SettingsScreen() {
               thumbColor={ambientEarEnabled ? '#fff' : '#666'}
             />
           </View>
+          {ambientEarEnabled && !privateMode && (
+            <>
+              <View style={[st.divider, { backgroundColor: colors.divider }]} />
+              <TouchableOpacity
+                style={st.row}
+                onPress={async () => {
+                  if (isCheckInRunning) {
+                    await ambientEarService.stop();
+                  } else {
+                    setLastAmbientStatus('Listening for 30s... speak naturally now');
+                    await ambientEarService.runIgnoreCheckInWindow(30000, false);
+                  }
+                }}
+              >
+                <View style={{ flex: 1, marginRight: 12 }}>
+                  <Text style={[st.rowLabel, { color: isCheckInRunning ? '#EF4444' : '#10B981', fontSize: 14 }]}>
+                    {isCheckInRunning ? '⏹️ Stop Test Check-In' : '🧪 Run 30s Smart Check-In Test'}
+                  </Text>
+                  <Text style={[st.rowSub, { color: colors.textSecondary }]}>
+                    {lastAmbientStatus || 'Tap to test intake-only capture without waiting 15m'}
+                  </Text>
+                </View>
+                <Text style={[st.chevron, { color: colors.textSecondary }]}>›</Text>
+              </TouchableOpacity>
+            </>
+          )}
           <View style={[st.divider, { backgroundColor: colors.divider }]} />
 
           {/* Private Mode / Mute Ear Quick Toggle */}

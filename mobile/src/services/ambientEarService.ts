@@ -19,6 +19,7 @@ const { NovaEarModule } = NativeModules;
 
 export const EVENT_NOVA_EAR_STATE_CHANGED = 'EVENT_NOVA_EAR_STATE_CHANGED';
 export const EVENT_TRIGGER_LIVE_VOICE = 'EVENT_TRIGGER_LIVE_VOICE';
+export const EVENT_NOVA_EAR_INGESTED = 'EVENT_NOVA_EAR_INGESTED';
 
 let ExpoAudio: any = null;
 try {
@@ -319,15 +320,27 @@ export class AmbientEarService {
       // Case B: Boss speech (solo thinking, song idea, note, reminder)
       // Dispatches to /api/ambient/ingest for Gemini 3.8 compression & memory extraction
       try {
-        await api.post('/ambient/ingest', {
+        const res = await api.post('/ambient/ingest', {
           audio_base64: wavBase64,
           mime_type: 'audio/wav',
           speaker: 'boss',
           mode: 'memo',
         });
+        DeviceEventEmitter.emit(EVENT_NOVA_EAR_INGESTED, {
+          speaker: 'boss',
+          similarity: verification.similarity,
+          status: res?.data?.status,
+          reason: res?.data?.reason,
+          transcript: res?.data?.transcript || '',
+        });
         console.log('[AmbientEarService] Boss ambient utterance silently ingested (intake-only). Raw audio dropped.');
       } catch (err: any) {
         console.error('[AmbientEarService] Failed to ingest Boss ambient audio:', err?.message);
+        DeviceEventEmitter.emit(EVENT_NOVA_EAR_INGESTED, {
+          speaker: 'boss',
+          status: 'error',
+          reason: err?.message || 'network_error',
+        });
       }
 
     } else {
@@ -336,11 +349,18 @@ export class AmbientEarService {
       console.log(`[AmbientEarService] Speaker EXTERNAL: Bystander detected [Similarity: ${verification.similarity.toFixed(2)}]. Passive ear logging context...`);
 
       try {
-        await api.post('/ambient/ingest', {
+        const res = await api.post('/ambient/ingest', {
           audio_base64: wavBase64,
           mime_type: 'audio/wav',
           speaker: 'external',
           mode: 'passive',
+        });
+        DeviceEventEmitter.emit(EVENT_NOVA_EAR_INGESTED, {
+          speaker: 'external',
+          similarity: verification.similarity,
+          status: res?.data?.status,
+          reason: res?.data?.reason,
+          transcript: res?.data?.transcript || '',
         });
         console.log('[AmbientEarService] External context ingested passively into working_memory. Raw audio dropped.');
       } catch (err: any) {
