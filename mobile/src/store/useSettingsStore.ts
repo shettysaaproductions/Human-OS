@@ -7,6 +7,15 @@ export type LanguagePreference = 'en' | 'hi' | 'auto';
 interface SettingsState {
   language: LanguagePreference;
   setLanguage: (lang: LanguagePreference) => void;
+  // Ambient & Vision privacy controls
+  visualContextModeEnabled: boolean;
+  setVisualContextModeEnabled: (enabled: boolean) => void;
+  ambientEarEnabled: boolean;
+  setAmbientEarEnabled: (enabled: boolean) => void;
+  voiceprintEnrolled: boolean;
+  setVoiceprintEnrolled: (enrolled: boolean) => void;
+  privateMode: boolean;
+  setPrivateMode: (privateMode: boolean) => void;
 }
 
 const secureStorage = {
@@ -26,6 +35,14 @@ export const useSettingsStore = create<SettingsState>()(
     (set) => ({
       language: 'auto',
       setLanguage: (lang) => set({ language: lang }),
+      visualContextModeEnabled: false, // Default to explicit opt-in only
+      setVisualContextModeEnabled: (enabled) => set({ visualContextModeEnabled: enabled }),
+      ambientEarEnabled: true,
+      setAmbientEarEnabled: (enabled) => set({ ambientEarEnabled: enabled }),
+      voiceprintEnrolled: false,
+      setVoiceprintEnrolled: (enrolled) => set({ voiceprintEnrolled: enrolled }),
+      privateMode: false,
+      setPrivateMode: (privateMode) => set({ privateMode }),
     }),
     {
       name: 'app-settings',

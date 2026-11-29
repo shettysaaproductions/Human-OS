@@ -1,18 +1,37 @@
--- 062_account_tombstones_and_triggers.sql — Enforce TOCTOU Account Deletion Tombstones and Triggers
+-- 062_account_tombstones_and_triggers.sql — Enforce Cross-App Anti-Abuse Account Tombstones & Triggers
+-- Applied across HumanOS and RecrutOS on Supabase DB
 
--- 1. Create the account_tombstones table
 CREATE TABLE IF NOT EXISTS public.account_tombstones (
   user_id UUID PRIMARY KEY,
+  email TEXT,
+  phone TEXT,
+  device_fingerprint TEXT,
+  reason TEXT DEFAULT 'account_erased_anti_abuse',
   deleted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 2. Enable RLS
-ALTER TABLE public.account_tombstones ENABLE ROW LEVEL SECURITY;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'account_tombstones' AND column_name = 'email') THEN
+    ALTER TABLE public.account_tombstones ADD COLUMN email TEXT;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'account_tombstones' AND column_name = 'phone') THEN
+    ALTER TABLE public.account_tombstones ADD COLUMN phone TEXT;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'account_tombstones' AND column_name = 'device_fingerprint') THEN
+    ALTER TABLE public.account_tombstones ADD COLUMN device_fingerprint TEXT;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'account_tombstones' AND column_name = 'reason') THEN
+    ALTER TABLE public.account_tombstones ADD COLUMN reason TEXT DEFAULT 'account_erased_anti_abuse';
+  END IF;
+END $$;
 
--- 3. Grant privileges to ensure PostgREST and service_role can access
+CREATE INDEX IF NOT EXISTS idx_account_tombstones_email ON public.account_tombstones(lower(email)) WHERE email IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_account_tombstones_phone ON public.account_tombstones(phone) WHERE phone IS NOT NULL;
+
+ALTER TABLE public.account_tombstones ENABLE ROW LEVEL SECURITY;
 GRANT ALL PRIVILEGES ON TABLE public.account_tombstones TO postgres, anon, authenticated, service_role;
 
--- 4. Explicit RLS policy for service_role
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -30,7 +49,6 @@ BEGIN
   END IF;
 END $$;
 
--- 5. Trigger function to enforce tombstones on user-owned tables
 CREATE OR REPLACE FUNCTION public.enforce_account_tombstone()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -44,64 +62,63 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- 6. Attach triggers to all 34 user-owned tables safely
-DO $$
+CREATE OR REPLACE FUNCTION public.check_registration_tombstone()
+RETURNS TRIGGER AS $$
 DECLARE
-  tables_and_cols TEXT[][] := ARRAY[
-    ['kg_edges', 'user_id'],
-    ['kg_nodes', 'user_id'],
-    ['nova_guardian_repairs', 'user_id'],
-    ['nova_guardian_anomalies', 'user_id'],
-    ['nova_guardian_runs', 'user_id'],
-    ['watchtower_timing_logs', 'user_id'],
-    ['watchtower_attention_decisions', 'user_id'],
-    ['watchtower_cognitive_signals', 'user_id'],
-    ['nova_cognitive_doubts', 'user_id'],
-    ['candidate_synthesis_claims', 'user_id'],
-    ['nova_actions', 'user_id'],
-    ['life_threads', 'user_id'],
-    ['nova_followups', 'user_id'],
-    ['reminders', 'user_id'],
-    ['nova_agenda', 'user_id'],
-    ['nova_outreach_log', 'user_id'],
-    ['user_routines', 'user_id'],
-    ['nova_corrections_log', 'user_id'],
-    ['action_idempotency', 'user_id'],
-    ['user_moments', 'user_id'],
-    ['user_moment_preferences', 'user_id'],
-    ['user_presence', 'user_id'],
-    ['user_feedback', 'user_id'],
-    ['reflections', 'user_id'],
-    ['emotional_states', 'user_id'],
-    ['conversation_sessions', 'user_id'],
-    ['chat_history', 'user_id'],
-    ['short_term_memories', 'user_id'],
-    ['working_memory', 'user_id'],
-    ['episodic_memories', 'user_id'],
-    ['memory_access_log', 'user_id'],
-    ['memory_events', 'user_id'],
-    ['memories', 'user_id'],
-    ['profiles', 'id']
-  ];
-  t_name TEXT;
-  c_name TEXT;
-  trig_name TEXT;
+  clean_phone TEXT;
 BEGIN
-  FOR i IN 1..array_length(tables_and_cols, 1) LOOP
-    t_name := tables_and_cols[i][1];
-    c_name := tables_and_cols[i][2];
-    trig_name := 'tr_enforce_tombstone_' || t_name;
+  IF current_setting('request.jwt.claim.role', true) = 'super_admin' THEN
+    RETURN NEW;
+  END IF;
 
-    -- Only attach if table and column exist
+  IF NEW.email IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.account_tombstones 
+    WHERE email IS NOT NULL AND lower(email) = lower(NEW.email)
+  ) THEN
+    RAISE EXCEPTION 'ACCOUNT_TOMBSTONE_VIOLATION: Registration blocked. Email % is associated with a terminated account.', NEW.email;
+  END IF;
+
+  IF NEW.phone IS NOT NULL THEN
+    clean_phone := regexp_replace(NEW.phone, '\\D', '', 'g');
     IF EXISTS (
-      SELECT 1 FROM information_schema.columns 
-      WHERE table_schema = 'public' AND table_name = t_name AND column_name = c_name
+      SELECT 1 FROM public.account_tombstones 
+      WHERE phone IS NOT NULL AND regexp_replace(phone, '\\D', '', 'g') = clean_phone
     ) THEN
-      EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.%I', trig_name, t_name);
-      EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.enforce_account_tombstone(%L)', trig_name, t_name, c_name);
+      RAISE EXCEPTION 'ACCOUNT_TOMBSTONE_VIOLATION: Registration blocked. Phone % is associated with a terminated account.', NEW.phone;
     END IF;
-  END LOOP;
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS tr_check_tombstone_ros_users ON public.ros_users;
+CREATE TRIGGER tr_check_tombstone_ros_users
+BEFORE INSERT ON public.ros_users
+FOR EACH ROW EXECUTE FUNCTION public.check_registration_tombstone();
+
+DO $$
+BEGIN
+  BEGIN
+    DROP TRIGGER IF EXISTS tr_check_tombstone_auth_users ON auth.users;
+    CREATE TRIGGER tr_check_tombstone_auth_users
+    BEFORE INSERT ON auth.users
+    FOR EACH ROW EXECUTE FUNCTION public.check_registration_tombstone();
+  EXCEPTION WHEN OTHERS THEN
+    RAISE NOTICE 'auth.users trigger notice: %', SQLERRM;
+  END;
 END $$;
 
--- 7. Reload PostgREST schema cache
-NOTIFY pgrst, 'reload schema';
+CREATE OR REPLACE FUNCTION public.admin_override_tombstone(target_identifier TEXT)
+RETURNS BOOLEAN AS $$
+DECLARE
+  deleted_rows INT;
+BEGIN
+  DELETE FROM public.account_tombstones
+  WHERE lower(email) = lower(target_identifier)
+     OR phone = target_identifier
+     OR user_id::text = target_identifier;
+  GET DIAGNOSTICS deleted_rows = ROW_COUNT;
+  RETURN deleted_rows > 0;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;

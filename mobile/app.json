@@ -34,6 +34,7 @@
         "VIBRATE",
         "POST_NOTIFICATIONS",
         "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_MICROPHONE",
         "WAKE_LOCK",
         "CAMERA",
         "READ_MEDIA_IMAGES",
@@ -95,6 +96,7 @@
         }
       ],
       "./plugins/withDisableLint.js",
+      "./plugins/withNovaEarForegroundService.js",
       "expo-localization",
       "expo-audio"
     ],

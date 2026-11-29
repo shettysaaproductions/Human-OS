@@ -7,7 +7,7 @@ export const visionRouter: Router = Router();
 
 // Zod schema for vision snap validation
 const VisionSnapSchema = z.object({
-  user_id: z.string().uuid(),
+  user_id: z.string().uuid().optional(),
   front_image_base64: z.string().optional(), // Front camera (user)
   rear_image_base64: z.string().optional(), // Rear camera (environment)
   mime_type: z.string().optional().default('image/jpeg'),
@@ -16,10 +16,16 @@ const VisionSnapSchema = z.object({
 visionRouter.post('/snap', async (req: Request, res: Response): Promise<void> => {
   try {
     const validatedData = VisionSnapSchema.parse(req.body);
-    const { user_id, front_image_base64, rear_image_base64, mime_type } = validatedData;
+    const { front_image_base64, rear_image_base64, mime_type } = validatedData;
     
+    const userId = (req as any).user?.id;
+    if (!userId) {
+      res.status(401).json({ error: 'Unauthorized: No user found in request token' });
+      return;
+    }
+
     // Process images in the background
-    visionService.analyzeContextImage(user_id, front_image_base64, rear_image_base64, mime_type).catch(e => {
+    visionService.analyzeContextImage(userId, front_image_base64, rear_image_base64, mime_type).catch(e => {
       logger.error('[VisionRouter] Background vision processing failed', { error: e });
     });
     

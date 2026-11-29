@@ -41,7 +41,7 @@ export class VisionService {
         const visualContext = text.trim();
         logger.info('[VisionService] Successfully analyzed image', { userId, context: visualContext });
         
-        // Save to database
+        // Save to database (profiles for current presence + working_memory for short-term cognition)
         const { error } = await supabaseAdmin
           .from('profiles')
           .update({ current_visual_context: visualContext })
@@ -50,6 +50,23 @@ export class VisionService {
         if (error) {
           logger.error('[VisionService] Failed to save visual context to DB', { userId, error: error.message });
         }
+
+        try {
+          const expiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
+          await supabaseAdmin
+            .from('working_memory')
+            .upsert({
+              user_id: userId,
+              key: 'visual_context',
+              value: visualContext,
+              expires_at: expiresAt,
+            }, { onConflict: 'user_id, key' });
+        } catch (wmErr: any) {
+          logger.warn('[VisionService] Failed to upsert visual context into working_memory', { error: wmErr?.message });
+        }
+        
+        // Immediately discard image references
+        parts.length = 0;
         
         return visualContext;
       }

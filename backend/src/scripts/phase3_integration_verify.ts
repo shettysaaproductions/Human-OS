@@ -207,6 +207,11 @@ async function runTests() {
   assert('T16', pkt.profile.data?.preferredLanguage === 'hi',
     `preferredLanguage=${pkt.profile.data?.preferredLanguage}`);
 
+  // T18 (Phase 3.1): ContextPacket must NOT have _rawSnapshot property — packet is self-contained
+  const hasRawSnap = '_rawSnapshot' in pkt;
+  assert('T18', !hasRawSnap,
+    `_rawSnapshot present=${hasRawSnap} — must be false for self-contained packet`);
+
   // Results
   console.log(results.join('\n'));
   console.log(`\n[Phase3 Integration Verify] ${passed}/${passed + failed} tests passed`);
@@ -215,7 +220,10 @@ async function runTests() {
     console.error(`\n❌ ${failed} test(s) FAILED`);
     process.exit(1);
   } else {
-    console.log('\n✅ All 18 Phase 3.1 tests passed. ContextPacket is the canonical LLM-facing context source.');
+    console.log('\n✅ All 18 Phase 3.1 tests passed.');
+    console.log('   ContextPacket is self-contained (no _rawSnapshot).');
+    console.log('   formatContextPacketForPrompt() is pure — reads only from packet fields.');
+    console.log('   CognitiveContext conflict-resolved facts survive unchanged into the prompt shape.');
     process.exit(0);
   }
 }
