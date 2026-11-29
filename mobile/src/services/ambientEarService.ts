@@ -240,14 +240,27 @@ export class AmbientEarService {
     if (!this.isRunning && !this.audioStream) return;
 
     this.isRunning = false;
-    vadService.reset();
-    this.sampleAccumulator = [];
 
     if (this.audioStream) {
       try {
         await this.audioStream.stop();
       } catch (_) {}
       this.audioStream = null;
+    }
+
+    // Flush any pending speech that was captured before stop() was called
+    const pendingUtterance = vadService.flushUtterance();
+    this.sampleAccumulator = [];
+    if (pendingUtterance && pendingUtterance.length >= 4800 && !this.isProcessingChunk) {
+      this.isProcessingChunk = true;
+      try {
+        await this.handleCompletedUtterance(pendingUtterance);
+      } catch (err) {
+        console.error('[AmbientEarService] Error flushing pending utterance:', err);
+      } finally {
+        zeroOutPcmBuffer(pendingUtterance);
+        this.isProcessingChunk = false;
+      }
     }
 
     try {
@@ -310,6 +323,10 @@ export class AmbientEarService {
    */
   private async handleCompletedUtterance(pcm: Int16Array): Promise<void> {
     console.log(`[AmbientEarService] Utterance detected (${pcm.length} samples, ${(pcm.length / 16000).toFixed(2)}s). Verifying speaker...`);
+    DeviceEventEmitter.emit(EVENT_NOVA_EAR_INGESTED, {
+      status: 'speech_detected',
+      durationSec: Number((pcm.length / 16000).toFixed(1)),
+    });
 
     const verification = await speakerVerificationService.verifySpeaker(pcm);
     const wavBase64 = pcmToWavBase64(pcm);

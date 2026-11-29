@@ -25,6 +25,11 @@ export interface AmbientClassification {
   source_type: 'real_conversation' | 'media_or_tv' | 'background_noise';
   is_relevant_to_user: boolean;
   activity_hint?: string;
+  extracted_fact?: {
+    key: string;
+    value: string;
+    memory_type?: string;
+  } | null;
 }
 
 export interface AmbientIngestResult {
@@ -87,6 +92,7 @@ export class AmbientIngestService {
         '  * Use "real_conversation" ONLY for real in-person human speech or a user talking/dictating in the room.',
         '- "is_relevant_to_user": boolean. True ONLY if it is real speech connected to the user\'s life, plans, surroundings, or someone speaking with/near the user. False for media, lyrics, noise, or unrelated distant chatter.',
         '- "activity_hint": short 3-8 word summary of what the user/room is doing if relevant, else "".',
+        '- "extracted_fact": if the speaker clearly states a personal preference, fact, or plan (e.g. "My favorite fruit is watermelon"), return {"key": "favorite_fruit", "value": "watermelon", "memory_type": "preferences"}, else null.',
       ].join('\n');
 
       const result = await model.generateContent([
@@ -116,6 +122,18 @@ export class AmbientIngestService {
         source_type: sourceType,
         is_relevant_to_user: Boolean(parsed.is_relevant_to_user) && sourceType === 'real_conversation',
         activity_hint: typeof parsed.activity_hint === 'string' ? parsed.activity_hint.trim() : '',
+        extracted_fact:
+          parsed.extracted_fact &&
+          typeof parsed.extracted_fact.key === 'string' &&
+          typeof parsed.extracted_fact.value === 'string' &&
+          parsed.extracted_fact.key.trim() &&
+          parsed.extracted_fact.value.trim()
+            ? {
+                key: parsed.extracted_fact.key.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'),
+                value: parsed.extracted_fact.value.trim(),
+                memory_type: typeof parsed.extracted_fact.memory_type === 'string' ? parsed.extracted_fact.memory_type.trim() : 'preferences',
+              }
+            : null,
       };
     } catch (err: any) {
       logger.error('[AmbientIngestService] Audio transcription/classification failed', { error: err.message });
@@ -308,7 +326,47 @@ export class AmbientIngestService {
         }
       }
 
-      // C. Run TurnAnalyzer + Enqueue Consolidated Memory Extraction
+      // C. Synchronously persist extracted fact & working_memory so Nova Chat sees it immediately
+      if (classification.extracted_fact) {
+        try {
+          await memoryRepository.upsertMemory(
+            userId,
+            {
+              type: (classification.extracted_fact.memory_type as any) || 'preferences',
+              key: classification.extracted_fact.key,
+              value: classification.extracted_fact.value,
+              importance: 85,
+              confidence: 0.95,
+              emotional_weight: 5,
+              shouldPersist: true,
+              is_protected: false,
+              protection_source: 'ambient_boss',
+            },
+            transcript
+          );
+          logger.info('[AmbientIngestService] Boss fact saved synchronously to memories', {
+            userId,
+            key: classification.extracted_fact.key,
+          });
+        } catch (factErr: any) {
+          logger.warn('[AmbientIngestService] Direct fact upsert failed', { error: factErr?.message });
+        }
+      }
+
+      try {
+        const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
+        await supabaseAdmin.from('working_memory').insert({
+          user_id: userId,
+          key: `ambient_boss_${Date.now()}`,
+          value: `[Boss ambient]: ${transcript}`,
+          expires_at: expiresAt,
+        });
+        result.workingMemorySaved = true;
+      } catch (wmErr: any) {
+        logger.warn('[AmbientIngestService] Failed to save boss working_memory', { error: wmErr?.message });
+      }
+
+      // D. Run TurnAnalyzer + Enqueue Consolidated Memory Extraction
       try {
         const turnAnalysis = TurnAnalyzer.analyze(transcript);
         const messageId = crypto.randomUUID();

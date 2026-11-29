@@ -100,7 +100,9 @@ export function SettingsScreen() {
       setIsCheckInRunning(Boolean(data?.isRunning));
     });
     const s2 = DeviceEventEmitter.addListener(EVENT_NOVA_EAR_INGESTED, (data: any) => {
-      if (data?.status === 'processed') {
+      if (data?.status === 'speech_detected') {
+        setLastAmbientStatus(`Speech detected (${data.durationSec}s), sending to Nova...`);
+      } else if (data?.status === 'processed') {
         setLastAmbientStatus(`Saved (${data.speaker}): "${data.transcript}"`);
       } else if (data?.status === 'ignored') {
         setLastAmbientStatus(`Filtered (${data.reason || 'noise'})`);

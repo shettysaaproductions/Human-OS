@@ -19,9 +19,9 @@ export interface VadConfig {
 export const DEFAULT_VAD_CONFIG: VadConfig = {
   sampleRate: 16000,
   frameSize: 512,
-  speechThreshold: 0.5,
+  speechThreshold: 0.45,
   minSpeechFrames: 3,
-  minSilenceFrames: 25,
+  minSilenceFrames: 14, // ~450ms trailing silence
   maxUtteranceFrames: 468, // ~15 seconds @ 32ms per frame
 };
 
@@ -88,9 +88,9 @@ export class VadService {
     const rms = Math.sqrt(sumSquares / n);
     const zcr = zeroCrossings / n;
 
-    // Normal speech baseline RMS is typically > 400 (in 16-bit range -32768..32767)
-    // Ambient silence / floor noise is typically < 150
-    const normalizedEnergy = Math.min(1.0, Math.max(0.0, (rms - 150) / 1200));
+    // Normal speech at arm's length is typically RMS > 120 (in 16-bit range -32768..32767)
+    // Ambient silence / floor noise is typically < 60
+    const normalizedEnergy = Math.min(1.0, Math.max(0.0, (rms - 60) / 650));
 
     // Human speech zero-crossing rate is typically between 0.04 and 0.35
     let zcrScore = 0.0;
@@ -164,6 +164,19 @@ export class VadService {
       state: this.state,
       completedUtterance,
     };
+  }
+
+  /**
+   * Flushes any in-progress utterance (e.g. when user stops a check-in window early)
+   */
+  public flushUtterance(): Int16Array | undefined {
+    if (this.state === 'SPEECH_ACTIVE' && this.utteranceChunks.length > 0) {
+      const flushed = this.assembleUtterance(this.utteranceChunks);
+      this.reset();
+      return flushed;
+    }
+    this.reset();
+    return undefined;
   }
 
   /**
