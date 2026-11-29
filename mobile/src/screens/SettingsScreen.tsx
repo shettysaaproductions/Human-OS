@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Switch, Alert, Linking, Modal, FlatList, TextInput
@@ -13,50 +13,15 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { speakerVerificationService } from '../services/speakerVerificationService';
 import { ambientEarService } from '../services/ambientEarService';
 import * as Updates from 'expo-updates';
-import {
-  useAudioRecorder,
-  RecordingPresets,
-  requestRecordingPermissionsAsync,
-} from 'expo-audio';
-import {
-  readAsStringAsync,
-  deleteAsync,
-  EncodingType,
-} from 'expo-file-system/legacy';
+import * as ExpoAudio from 'expo-audio';
 
-const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-const B64_MAP = new Uint8Array(256);
-for (let i = 0; i < B64_CHARS.length; i++) B64_MAP[B64_CHARS.charCodeAt(i)] = i;
-
-function base64ToInt16(b64: string): Int16Array {
-  try {
-    let str = b64.replace(/=+$/, '');
-    const len = str.length;
-    const bytes = new Uint8Array((len * 3) >> 2);
-    let p = 0;
-    for (let i = 0; i < len; i += 4) {
-      const b0 = B64_MAP[str.charCodeAt(i)];
-      const b1 = B64_MAP[str.charCodeAt(i + 1)];
-      const b2 = B64_MAP[str.charCodeAt(i + 2)];
-      const b3 = B64_MAP[str.charCodeAt(i + 3)];
-      bytes[p++] = (b0 << 2) | (b1 >> 4);
-      if (i + 2 < len) bytes[p++] = ((b1 & 15) << 4) | (b2 >> 2);
-      if (i + 3 < len) bytes[p++] = ((b2 & 3) << 6) | b3;
-    }
-    const offset = bytes.length > 44 ? 44 : 0;
-    const sampleCount = Math.floor((bytes.length - offset) / 2);
-    if (sampleCount <= 0) return new Int16Array(16000);
-    const pcm = new Int16Array(sampleCount);
-    const view = new DataView(bytes.buffer, bytes.byteOffset + offset, sampleCount * 2);
-    for (let i = 0; i < sampleCount; i++) {
-      pcm[i] = view.getInt16(i * 2, true);
-    }
-    return pcm;
-  } catch (err) {
-    console.warn('[base64ToInt16] Conversion error:', err);
-    return new Int16Array(16000);
+let NativeAudioModule: any = null;
+try {
+  NativeAudioModule = (ExpoAudio as any)?.AudioModule ?? null;
+  if (!NativeAudioModule?.AudioStream) {
+    NativeAudioModule = require('expo-audio/build/AudioModule').default;
   }
-}
+} catch {}
 
 const APP_VERSION = '0.2.0-beta';
 
@@ -120,10 +85,13 @@ export function SettingsScreen() {
   const [voiceprintModalVisible, setVoiceprintModalVisible] = useState(false);
   const [enrollmentStep, setEnrollmentStep] = useState(0);
   const [isRecordingEnrollment, setIsRecordingEnrollment] = useState(false);
-  const [recordingCountdown, setRecordingCountdown] = useState(0);
   const [enrollmentSamples, setEnrollmentSamples] = useState<Int16Array[]>([]);
 
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [enrollmentAudioLevel, setEnrollmentAudioLevel] = useState(0);
+  const enrollmentStreamRef = useRef<any>(null);
+  const enrollmentPcmRef = useRef<number[]>([]);
+  const enrollmentTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const ENROLLMENT_SENTENCES = [
     "Hey Nova, this is Shetty Saa speaking.",
@@ -131,11 +99,32 @@ export function SettingsScreen() {
     "Music and business build the future of HumanOS."
   ];
 
+  const cleanupEnrollmentCapture = useCallback(async () => {
+    if (enrollmentTimerRef.current) {
+      clearInterval(enrollmentTimerRef.current);
+      enrollmentTimerRef.current = null;
+    }
+    if (enrollmentStreamRef.current) {
+      try {
+        enrollmentStreamRef.current.removeAllListeners?.('audioStreamBuffer');
+        await enrollmentStreamRef.current.stop?.();
+      } catch {}
+      enrollmentStreamRef.current = null;
+    }
+    setIsRecordingEnrollment(false);
+    setRecordingSeconds(0);
+    setEnrollmentAudioLevel(0);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cleanupEnrollmentCapture().catch(() => {});
+    };
+  }, [cleanupEnrollmentCapture]);
+
   const handleToggleAmbientEar = useCallback(async (value: boolean) => {
     setAmbientEarEnabled(value);
-    if (value) {
-      await ambientEarService.start();
-    } else {
+    if (!value) {
       await ambientEarService.stop();
     }
   }, [setAmbientEarEnabled]);
@@ -149,74 +138,131 @@ export function SettingsScreen() {
   }, [setVisualContextModeEnabled]);
 
   const handleStartEnrollment = () => {
+    cleanupEnrollmentCapture().catch(() => {});
     setEnrollmentStep(0);
     setEnrollmentSamples([]);
-    setIsRecordingEnrollment(false);
-    setRecordingCountdown(0);
     setVoiceprintModalVisible(true);
   };
 
-  const handleRecordEnrollmentSentence = async () => {
+  const stopAndSaveEnrollmentCapture = useCallback(async () => {
+    if (!isRecordingEnrollment) return;
+
+    const captured = enrollmentPcmRef.current.slice();
+    enrollmentPcmRef.current = [];
+    await cleanupEnrollmentCapture();
+
+    if (captured.length < 8000) {
+      Alert.alert(
+        'Sample Too Short',
+        'Please speak the full sentence clearly (at least 1 second of voice) before tapping Stop.'
+      );
+      return;
+    }
+
+    const sample = new Int16Array(captured);
+    // Verify non-silent audio energy
+    let sumSq = 0;
+    for (let i = 0; i < sample.length; i++) {
+      const norm = sample[i] / 32768.0;
+      sumSq += norm * norm;
+    }
+    const rms = Math.sqrt(sumSq / sample.length);
+    if (rms < 0.003) {
+      Alert.alert(
+        'No Voice Detected',
+        'The microphone did not pick up clear speech. Please speak closer to the mic and try again.'
+      );
+      return;
+    }
+
     try {
-      const { granted } = await requestRecordingPermissionsAsync();
+      const updated = [...enrollmentSamples, sample];
+      setEnrollmentSamples(updated);
+
+      if (enrollmentStep + 1 < ENROLLMENT_SENTENCES.length) {
+        setEnrollmentStep(enrollmentStep + 1);
+      } else {
+        await speakerVerificationService.enrollBossVoiceprint(updated);
+        setVoiceprintModalVisible(false);
+        Alert.alert(
+          'Voiceprint Enrolled! 🎉',
+          'Your 16kHz PCM voice samples have been analyzed and your unique acoustic voiceprint is saved securely on your device.'
+        );
+      }
+    } catch (e: any) {
+      console.warn('[Voiceprint] Failed to save enrollment:', e);
+      Alert.alert('Enrollment Error', e?.message || 'Could not process voice sample.');
+    }
+  }, [isRecordingEnrollment, cleanupEnrollmentCapture, enrollmentSamples, enrollmentStep]);
+
+  const handleRecordEnrollmentSentence = async () => {
+    if (isRecordingEnrollment) {
+      await stopAndSaveEnrollmentCapture();
+      return;
+    }
+
+    try {
+      const { granted } = await ExpoAudio.requestRecordingPermissionsAsync();
       if (!granted) {
         Alert.alert('Microphone Access', 'Please grant microphone access to enroll your voiceprint.');
         return;
       }
 
+      if (!NativeAudioModule?.AudioStream) {
+        Alert.alert('Audio Stream Unavailable', 'Live 16kHz PCM AudioStream is not available on this build.');
+        return;
+      }
+
+      if (ExpoAudio.setAudioModeAsync) {
+        await ExpoAudio.setAudioModeAsync({
+          playsInSilentMode: true,
+          allowsRecording: true,
+          interruptionMode: 'mixWithOthers',
+        }).catch(() => {});
+      }
+
+      // Pause ambient ear if running during a check-in so mic isn't contested
+      await ambientEarService.pauseForCall().catch(() => {});
+
+      enrollmentPcmRef.current = [];
+      setRecordingSeconds(0);
+      setEnrollmentAudioLevel(0);
       setIsRecordingEnrollment(true);
-      setRecordingCountdown(3);
 
-      await recorder.prepareToRecordAsync();
-      recorder.record();
+      const stream = new NativeAudioModule.AudioStream({
+        sampleRate: 16000,
+        channels: 1,
+        encoding: 'float32',
+      });
 
-      let remaining = 3;
-      const interval = setInterval(async () => {
-        remaining -= 1;
-        setRecordingCountdown(remaining);
-        if (remaining <= 0) {
-          clearInterval(interval);
-          try {
-            await recorder.stop();
-            const status = recorder.getStatus();
-            const recordedUri = (recorder as any).uri || status?.url;
-            if (recordedUri) {
-              const base64Audio = await readAsStringAsync(recordedUri, {
-                encoding: EncodingType.Base64,
-              });
-              const sample = base64ToInt16(base64Audio);
-              const updated = [...enrollmentSamples, sample];
-              setEnrollmentSamples(updated);
+      stream.addListener('audioStreamBuffer', (buffer: any) => {
+        if (!buffer?.data) return;
+        const float32 = new Float32Array(buffer.data as ArrayBuffer);
+        let sumSq = 0;
+        for (let i = 0; i < float32.length; i++) {
+          const s = Math.max(-1, Math.min(1, float32[i]));
+          sumSq += s * s;
+          enrollmentPcmRef.current.push(s < 0 ? Math.round(s * 0x8000) : Math.round(s * 0x7fff));
+        }
+        const rms = float32.length > 0 ? Math.sqrt(sumSq / float32.length) : 0;
+        setEnrollmentAudioLevel(Math.min(1, rms * 6));
+      });
 
-              deleteAsync(recordedUri, { idempotent: true }).catch(() => {});
+      await stream.start();
+      enrollmentStreamRef.current = stream;
 
-              if (enrollmentStep + 1 < ENROLLMENT_SENTENCES.length) {
-                setEnrollmentStep(enrollmentStep + 1);
-              } else {
-                await speakerVerificationService.enrollBossVoiceprint(updated);
-                setVoiceprintModalVisible(false);
-                Alert.alert(
-                  'Voiceprint Enrolled! 🎉',
-                  'Your actual voice has been analyzed and your unique acoustic voiceprint is now saved securely on your device.'
-                );
-              }
-            } else {
-              Alert.alert('Recording Error', 'Could not access the recorded audio. Please try again.');
-            }
-          } catch (e: any) {
-            console.warn('[Voiceprint] Failed to stop recording:', e);
-            Alert.alert('Recording Error', `Could not finish recording: ${e?.message || 'Please try again.'}`);
-          } finally {
-            setIsRecordingEnrollment(false);
-            setRecordingCountdown(0);
-          }
+      let elapsed = 0;
+      enrollmentTimerRef.current = setInterval(() => {
+        elapsed += 1;
+        setRecordingSeconds(elapsed);
+        if (elapsed >= 15) {
+          stopAndSaveEnrollmentCapture().catch(() => {});
         }
       }, 1000);
     } catch (err: any) {
       console.warn('[Voiceprint] Start error:', err);
       Alert.alert('Microphone Error', `Could not access microphone: ${err?.message || 'Please check app permissions.'}`);
-      setIsRecordingEnrollment(false);
-      setRecordingCountdown(0);
+      await cleanupEnrollmentCapture();
     }
   };
 
@@ -513,13 +559,29 @@ export function SettingsScreen() {
                   "{ENROLLMENT_SENTENCES[enrollmentStep]}"
                 </Text>
               </View>
-              <Text style={{ color: colors.textSecondary, fontSize: 13, textAlign: 'center', marginBottom: 30, paddingHorizontal: 20 }}>
-                Read the sentence aloud in your natural speaking voice. Nova extracts a 192-dimensional acoustic embedding locally and stores it in SecureStore.
+              <Text style={{ color: colors.textSecondary, fontSize: 13, textAlign: 'center', marginBottom: 20, paddingHorizontal: 20 }}>
+                Tap Start, read the sentence at your own pace, then tap Stop & Save. Nova captures real 16kHz PCM audio locally to build your voiceprint.
               </Text>
+
+              {isRecordingEnrollment && (
+                <View style={{ width: '80%', marginBottom: 20, alignItems: 'center' }}>
+                  <View style={{ width: '100%', height: 8, backgroundColor: colors.border, borderRadius: 4, overflow: 'hidden' }}>
+                    <View
+                      style={{
+                        width: `${Math.max(8, Math.round(enrollmentAudioLevel * 100))}%`,
+                        height: '100%',
+                        backgroundColor: '#10B981',
+                      }}
+                    />
+                  </View>
+                  <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 6 }}>
+                    Capturing 16kHz PCM voice... ({recordingSeconds}s / 15s max)
+                  </Text>
+                </View>
+              )}
 
               <TouchableOpacity
                 onPress={handleRecordEnrollmentSentence}
-                disabled={isRecordingEnrollment}
                 style={{
                   backgroundColor: isRecordingEnrollment ? '#EF4444' : '#10B981',
                   paddingVertical: 16,
@@ -536,8 +598,8 @@ export function SettingsScreen() {
               >
                 <Text style={{ color: '#fff', fontSize: 16, fontWeight: 'bold' }}>
                   {isRecordingEnrollment
-                    ? `🔴 Recording Voice... (${recordingCountdown}s)`
-                    : '🎙️ Record Sample'}
+                    ? `⏹️ Stop & Save Sample (${recordingSeconds}s)`
+                    : '🎙️ Start Recording Sample'}
                 </Text>
               </TouchableOpacity>
             </View>

@@ -106,6 +106,7 @@ export class AmbientEarService {
   private isProcessingChunk: boolean = false;
   private audioStream: any = null;
   private sampleAccumulator: number[] = [];
+  private checkInTimer: ReturnType<typeof setTimeout> | null = null;
 
   public async pauseForCall(): Promise<void> {
     this.isPausedForCall = true;
@@ -114,7 +115,44 @@ export class AmbientEarService {
 
   public async resumeAfterCall(): Promise<void> {
     this.isPausedForCall = false;
+    // Stay idle after call; only ignore-triggered check-ins open the ambient mic window.
+  }
+
+  /**
+   * Runs a bounded situational check-in when the user ignores Nova's outreach:
+   * - Captures one front + rear camera snap (if visual context is enabled)
+   * - Listens on 16kHz PCM mic for `durationMs` (default 45s)
+   * - Automatically shuts mic off when the window ends
+   */
+  public async runIgnoreCheckInWindow(
+    durationMs: number = 45000,
+    triggerVision: boolean = true
+  ): Promise<void> {
+    const { ambientEarEnabled, privateMode, visualContextModeEnabled } = useSettingsStore.getState();
+    if (!ambientEarEnabled || privateMode || this.isPausedForCall) {
+      return;
+    }
+    if (this.checkInTimer || this.isRunning) {
+      return;
+    }
+
+    console.log(`[AmbientEarService] Starting ${Math.round(durationMs / 1000)}s ignore-triggered check-in window...`);
+
+    if (triggerVision && visualContextModeEnabled) {
+      DeviceEventEmitter.emit('TRIGGER_VISION_SNAP', {
+        source: 'ignore_checkin',
+        timestamp: Date.now(),
+      });
+    }
+
     await this.start();
+
+    if (this.isRunning) {
+      this.checkInTimer = setTimeout(() => {
+        this.checkInTimer = null;
+        this.stop().catch(() => {});
+      }, durationMs);
+    }
   }
 
   public async start(): Promise<void> {
@@ -194,6 +232,10 @@ export class AmbientEarService {
   }
 
   public async stop(): Promise<void> {
+    if (this.checkInTimer) {
+      clearTimeout(this.checkInTimer);
+      this.checkInTimer = null;
+    }
     if (!this.isRunning && !this.audioStream) return;
 
     this.isRunning = false;
@@ -229,8 +271,7 @@ export class AmbientEarService {
       console.log('[AmbientEarService] Private Mode ENABLED — Halting microphone capture immediately.');
       await this.stop();
     } else {
-      console.log('[AmbientEarService] Private Mode DISABLED — Restoring ambient audio service.');
-      await this.start();
+      console.log('[AmbientEarService] Private Mode DISABLED — Smart check-in armed (idle until needed).');
     }
   }
 
@@ -278,24 +319,13 @@ export class AmbientEarService {
       // Case B: Boss speech (solo thinking, song idea, note, reminder)
       // Dispatches to /api/ambient/ingest for Gemini 3.8 compression & memory extraction
       try {
-        const res = await api.post('/ambient/ingest', {
+        await api.post('/ambient/ingest', {
           audio_base64: wavBase64,
           mime_type: 'audio/wav',
           speaker: 'boss',
           mode: 'memo',
         });
-        const transcript = String(res?.data?.transcript || '').trim();
-        if (transcript && /\bnova\b/i.test(transcript)) {
-          // Boss directly addressed Nova ("Nova, can you do this?") — send to Nova Chat so she responds!
-          try {
-            const { useChatStore } = require('../store/useChatStore');
-            const sendMsg = useChatStore.getState()?.sendMessage;
-            if (typeof sendMsg === 'function') {
-              sendMsg(transcript);
-            }
-          } catch (_) {}
-        }
-        console.log('[AmbientEarService] Boss ambient utterance successfully ingested & compressed. Raw audio dropped.');
+        console.log('[AmbientEarService] Boss ambient utterance silently ingested (intake-only). Raw audio dropped.');
       } catch (err: any) {
         console.error('[AmbientEarService] Failed to ingest Boss ambient audio:', err?.message);
       }

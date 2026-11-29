@@ -170,4 +170,28 @@ describe('Ambient Ingestion Endpoint & Service', () => {
       })
     );
   });
+
+  it('drops movie/TV dialogue and background noise without any DB writes', async () => {
+    const classifySpy = jest
+      .spyOn(ambientIngestService, 'transcribeAndClassifyAudio')
+      .mockResolvedValueOnce({
+        transcript: 'I am your father, Luke!',
+        source_type: 'media_or_tv',
+        is_relevant_to_user: false,
+      });
+    const upsertSpy = jest.spyOn(memoryRepository, 'upsertMemory');
+
+    const result = await ambientIngestService.ingest({
+      userId,
+      audio_base64: 'UklGRg==',
+      speaker: 'external',
+    });
+
+    expect(result.status).toBe('ignored');
+    expect(result.reason).toBe('noise_or_media_filtered');
+    expect(result.source_type).toBe('media_or_tv');
+    expect(upsertSpy).not.toHaveBeenCalled();
+    expect(memoryQueue.add).not.toHaveBeenCalled();
+    classifySpy.mockRestore();
+  });
 });

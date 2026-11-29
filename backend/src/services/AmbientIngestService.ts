@@ -20,11 +20,20 @@ export interface AmbientIngestPayload {
   timestamp?: string;
 }
 
+export interface AmbientClassification {
+  transcript: string;
+  source_type: 'real_conversation' | 'media_or_tv' | 'background_noise';
+  is_relevant_to_user: boolean;
+  activity_hint?: string;
+}
+
 export interface AmbientIngestResult {
   status: 'processed' | 'ignored' | 'deduplicated';
   speaker: 'boss' | 'external';
   transcript: string;
   reason?: string;
+  source_type?: 'real_conversation' | 'media_or_tv' | 'background_noise';
+  activity_hint?: string;
   reminderScheduled?: boolean;
   reminder?: any;
   creativeIdeaSaved?: boolean;
@@ -42,55 +51,130 @@ export class AmbientIngestService {
   }
 
   /**
-   * Transcribes raw audio chunk using Gemini 3.8 / Flash vision & audio capability.
+   * Transcribes raw audio chunk AND classifies whether it is a real conversation
+   * connected to the user vs. TV/movie dialogue, music, or background noise.
    * Immediately discards raw buffer on completion.
    */
-  async transcribeAudioChunk(audioBase64: string, mimeType: string = 'audio/wav'): Promise<string> {
+  async transcribeAndClassifyAudio(
+    audioBase64: string,
+    mimeType: string = 'audio/wav'
+  ): Promise<AmbientClassification> {
     const key = geminiPool.getNextKey() || process.env.GEMINI_API_KEY;
     if (!key) {
-      logger.warn('[AmbientIngestService] No Gemini API key available for audio transcription');
-      return '';
+      logger.warn('[AmbientIngestService] No Gemini API key available for audio classification');
+      return {
+        transcript: '',
+        source_type: 'background_noise',
+        is_relevant_to_user: false,
+      };
     }
 
     try {
       const genAI = new GoogleGenerativeAI(key);
       const modelName = process.env.GEMINI_CHAT_MODEL || 'gemini-2.0-flash';
-      const model = genAI.getGenerativeModel({ model: modelName });
+      const model = genAI.getGenerativeModel({
+        model: modelName,
+        generationConfig: { responseMimeType: 'application/json' },
+      });
+
+      const prompt = [
+        'Analyze this ambient audio clip recorded near a user\'s phone.',
+        'Return a JSON object with exact keys:',
+        '- "transcript": verbatim spoken text, or "" if silent/unintelligible.',
+        '- "source_type": one of "real_conversation", "media_or_tv", "background_noise".',
+        '  * Use "media_or_tv" for movie/TV/YouTube/reel dialogue, scripted acting, commercials, podcasts, or song lyrics/singing.',
+        '  * Use "background_noise" for silence, static, traffic, fan/AC hum, distant unintelligible crowd chatter, or coughing/bumps.',
+        '  * Use "real_conversation" ONLY for real in-person human speech or a user talking/dictating in the room.',
+        '- "is_relevant_to_user": boolean. True ONLY if it is real speech connected to the user\'s life, plans, surroundings, or someone speaking with/near the user. False for media, lyrics, noise, or unrelated distant chatter.',
+        '- "activity_hint": short 3-8 word summary of what the user/room is doing if relevant, else "".',
+      ].join('\n');
 
       const result = await model.generateContent([
-        {
-          text: 'Transcribe this spoken audio verbatim. If silent, unintelligible, or no human speech is detected, output "[silence]". Output ONLY the transcription and nothing else.',
-        },
+        { text: prompt },
         {
           inlineData: {
             data: audioBase64,
-            mimeType: mimeType,
+            mimeType,
           },
         },
       ]);
 
-      const transcription = result.response.text().trim();
-      return transcription;
+      const raw = result.response.text().trim();
+      const parsed = JSON.parse(raw) as Partial<AmbientClassification>;
+      const transcript = String(parsed.transcript || '').trim();
+      const sourceType =
+        parsed.source_type === 'real_conversation' ||
+        parsed.source_type === 'media_or_tv' ||
+        parsed.source_type === 'background_noise'
+          ? parsed.source_type
+          : transcript
+          ? 'real_conversation'
+          : 'background_noise';
+
+      return {
+        transcript: transcript.toLowerCase() === '[silence]' ? '' : transcript,
+        source_type: sourceType,
+        is_relevant_to_user: Boolean(parsed.is_relevant_to_user) && sourceType === 'real_conversation',
+        activity_hint: typeof parsed.activity_hint === 'string' ? parsed.activity_hint.trim() : '',
+      };
     } catch (err: any) {
-      logger.error('[AmbientIngestService] Audio transcription failed', { error: err.message });
-      return '';
+      logger.error('[AmbientIngestService] Audio transcription/classification failed', { error: err.message });
+      return {
+        transcript: '',
+        source_type: 'background_noise',
+        is_relevant_to_user: false,
+      };
     }
   }
 
+  async transcribeAudioChunk(audioBase64: string, mimeType: string = 'audio/wav'): Promise<string> {
+    const res = await this.transcribeAndClassifyAudio(audioBase64, mimeType);
+    return res.transcript;
+  }
+
   /**
-   * Main ambient ingestion pipeline
+   * Classifies a text-only transcript when no audio buffer was supplied.
+   */
+  private classifyTranscriptHeuristics(transcript: string): AmbientClassification {
+    const trimmed = transcript.trim();
+    if (
+      !trimmed ||
+      trimmed.length < 3 ||
+      /^\[(?:silence|music|applause|laughter|noise|inaudible)\]$/i.test(trimmed) ||
+      /[♪♫]/.test(trimmed)
+    ) {
+      return {
+        transcript: '',
+        source_type: 'background_noise',
+        is_relevant_to_user: false,
+      };
+    }
+
+    return {
+      transcript: trimmed,
+      source_type: 'real_conversation',
+      is_relevant_to_user: true,
+    };
+  }
+
+  /**
+   * Main ambient ingestion pipeline (strictly intake-only, filters media & noise)
    */
   async ingest(payload: AmbientIngestPayload): Promise<AmbientIngestResult> {
     const { userId, mime_type = 'audio/wav', speaker = 'boss', mode = 'passive' } = payload;
-    let transcript = (payload.transcript || '').trim();
+    let classification: AmbientClassification;
 
-    // 1. Transcribe audio if provided
-    if (!transcript && payload.audio_base64) {
-      transcript = await this.transcribeAudioChunk(payload.audio_base64, mime_type);
+    // 1. Transcribe + classify audio if provided, otherwise classify transcript
+    if (!payload.transcript?.trim() && payload.audio_base64) {
+      classification = await this.transcribeAndClassifyAudio(payload.audio_base64, mime_type);
+    } else {
+      classification = this.classifyTranscriptHeuristics(payload.transcript || '');
     }
 
     // Explicitly dereference and drop raw audio buffer immediately
     delete (payload as any).audio_base64;
+
+    const transcript = classification.transcript.trim();
 
     // 2. Silence / empty check
     if (!transcript || transcript.toLowerCase() === '[silence]' || transcript.length < 2) {
@@ -100,6 +184,24 @@ export class AmbientIngestService {
         speaker,
         transcript: '',
         reason: 'silence_or_empty',
+        source_type: classification.source_type,
+      };
+    }
+
+    // 2b. Media / TV / Background Noise / Irrelevant Chatter Gate (0 DB writes)
+    if (classification.source_type !== 'real_conversation' || !classification.is_relevant_to_user) {
+      logger.info('[AmbientIngestService] Filtered non-relevant/media ambient audio', {
+        userId,
+        source_type: classification.source_type,
+        is_relevant_to_user: classification.is_relevant_to_user,
+        preview: transcript.substring(0, 40),
+      });
+      return {
+        status: 'ignored',
+        speaker,
+        transcript: '',
+        reason: 'noise_or_media_filtered',
+        source_type: classification.source_type,
       };
     }
 
@@ -128,6 +230,8 @@ export class AmbientIngestService {
       status: 'processed',
       speaker,
       transcript,
+      source_type: classification.source_type,
+      activity_hint: classification.activity_hint,
     };
 
     // 4. Speaker-based routing

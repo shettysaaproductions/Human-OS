@@ -28,14 +28,52 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
   const user = useAuthStore((s) => s.user);
   const ambientEarEnabled = useSettingsStore((s) => s.ambientEarEnabled);
   const privateMode = useSettingsStore((s) => s.privateMode);
+  const lastCheckedAssistantMsgIdRef = useRef<string | null>(null);
 
-  // Auto-start / stop Always-On Ear based on auth + settings
+  // Ignore-triggered Smart Check-In:
+  // Normal state = IDLE (0% mic/camera). Only triggers a bounded 45s mic + front/rear vision snap
+  // if Nova's latest message has gone unanswered by the user for >= 15 minutes.
   useEffect(() => {
-    if (user && ambientEarEnabled && !privateMode) {
-      ambientEarService.start().catch(() => {});
-    } else {
+    if (!user || !ambientEarEnabled || privateMode) {
       ambientEarService.stop().catch(() => {});
+      return;
     }
+
+    const IGNORE_THRESHOLD_MS = 15 * 60 * 1000;
+
+    const checkForUnansweredOutreach = () => {
+      try {
+        const { messages } = useChatStore.getState();
+        if (!messages || messages.length === 0) return;
+
+        // Messages may be sorted oldest->newest or newest->oldest; find newest by timestamp
+        let latestMsg = messages[0];
+        let latestTs = Date.parse(latestMsg.timestamp || latestMsg.created_at || '') || 0;
+        for (let i = 1; i < messages.length; i++) {
+          const m = messages[i];
+          if (m.isSystemMessage) continue;
+          const ts = Date.parse(m.timestamp || m.created_at || '') || 0;
+          if (ts >= latestTs) {
+            latestTs = ts;
+            latestMsg = m;
+          }
+        }
+
+        if (!latestMsg || latestMsg.isSystemMessage || latestMsg.role !== 'assistant' || !latestTs) {
+          return;
+        }
+
+        const elapsed = Date.now() - latestTs;
+        if (elapsed >= IGNORE_THRESHOLD_MS && lastCheckedAssistantMsgIdRef.current !== latestMsg.id) {
+          lastCheckedAssistantMsgIdRef.current = latestMsg.id;
+          ambientEarService.runIgnoreCheckInWindow(45000, true).catch(() => {});
+        }
+      } catch {}
+    };
+
+    checkForUnansweredOutreach();
+    const interval = setInterval(checkForUnansweredOutreach, 60 * 1000);
+    return () => clearInterval(interval);
   }, [user, ambientEarEnabled, privateMode]);
 
   useEffect(() => {
