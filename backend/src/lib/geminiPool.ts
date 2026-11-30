@@ -9,14 +9,22 @@ export class GeminiPool {
   }
 
   /**
-   * Loads keys from GEMINI_API_KEY and GEMINI_API_KEYS (comma separated)
+   * Loads keys from GEMINI_API_KEY, numbered GEMINI_API_KEY_*, and GEMINI_API_KEYS (comma separated)
    */
   public refreshKeys() {
     const keySet = new Set<string>();
     
     // Add primary key if exists
-    if (process.env.GEMINI_API_KEY) {
+    if (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim() !== '') {
       keySet.add(process.env.GEMINI_API_KEY.trim());
+    }
+
+    // Add numbered keys (e.g. GEMINI_API_KEY_1 through GEMINI_API_KEY_10)
+    for (let i = 1; i <= 10; i++) {
+      const k = process.env[`GEMINI_API_KEY_${i}`];
+      if (k && k.trim() !== '') {
+        keySet.add(k.trim());
+      }
     }
 
     // Add keys from comma-separated list
@@ -38,7 +46,10 @@ export class GeminiPool {
    * Returns null if no keys are available.
    */
   public getNextKey(): string | null {
-    if (this.keys.length === 0) return null;
+    if (this.keys.length === 0) {
+      this.refreshKeys();
+      if (this.keys.length === 0) return null;
+    }
     
     const key = this.keys[this.currentIndex];
     this.currentIndex = (this.currentIndex + 1) % this.keys.length;
@@ -46,7 +57,17 @@ export class GeminiPool {
   }
 
   public hasKeys(): boolean {
+    if (this.keys.length === 0) {
+      this.refreshKeys();
+    }
     return this.keys.length > 0;
+  }
+
+  public getKeyCount(): number {
+    if (this.keys.length === 0) {
+      this.refreshKeys();
+    }
+    return this.keys.length;
   }
 }
 

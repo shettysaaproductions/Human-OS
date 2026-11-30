@@ -2,6 +2,9 @@ import * as TaskManager from 'expo-task-manager';
 import * as BackgroundFetch from 'expo-background-fetch';
 import { chatService } from './chatService';
 import * as SecureStore from 'expo-secure-store';
+import { outreachCheckInService, OutreachCheckInState } from './outreachCheckInService';
+
+export { outreachCheckInService, OutreachCheckInState };
 
 const QUEUE_KEY = 'humanOs_pendingQueue';
 const NOVA_QUEUE_FLUSH_TASK = 'NOVA_QUEUE_FLUSH_TASK';

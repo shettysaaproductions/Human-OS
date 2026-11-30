@@ -92,7 +92,60 @@ function withTimeout<T>(fn: (signal: AbortSignal) => Promise<T>, timeoutMs: numb
   );
 }
 
-export const EXTRACTION_MODEL = 'meta/llama-3.2-11b-vision-instruct';
+export const EXTRACTION_MODEL = 'meta/llama-3.3-70b-instruct';
+
+let nvidiaCircuitOpen = false;
+let nvidiaCircuitReason: string | null = null;
+let nvidiaCircuitOpenUntil = 0;
+
+export function isNvidiaPrimaryDisabled(): boolean {
+  if (config.nvidia.primaryDisabled || process.env.NVIDIA_PRIMARY_DISABLED === 'true') {
+    return true;
+  }
+  if (nvidiaCircuitOpen) {
+    if (Date.now() < nvidiaCircuitOpenUntil) {
+      return true;
+    }
+    // Circuit expired, allow probe
+    nvidiaCircuitOpen = false;
+    nvidiaCircuitReason = null;
+  }
+  return false;
+}
+
+export function getNvidiaDisabledReason(): string | null {
+  if (config.nvidia.primaryDisabled || process.env.NVIDIA_PRIMARY_DISABLED === 'true') {
+    return 'NVIDIA_PRIMARY_DISABLED=true (config/env)';
+  }
+  if (nvidiaCircuitOpen && Date.now() < nvidiaCircuitOpenUntil) {
+    return nvidiaCircuitReason;
+  }
+  return null;
+}
+
+export function triggerNvidiaCircuitBreaker(status: number, message?: string): void {
+  nvidiaCircuitOpen = true;
+  // 410 (model gone/retired) and 401 (unauthorized) are permanent; 403 is model access/quota
+  const isPermanent = status === 410 || status === 401;
+  const cooldownMs = isPermanent ? 3600_000 : 300_000; // 1 hour for 410/401, 5 min for 403
+  nvidiaCircuitOpenUntil = Date.now() + cooldownMs;
+  nvidiaCircuitReason = `HTTP ${status}: ${message?.slice(0, 120) || 'API error'}`;
+  logger.warn(`[NVIDIA] Circuit breaker TRIPPED (${nvidiaCircuitReason}). Fast-routing all requests to Gemini for ${Math.round(cooldownMs / 60000)}m.`);
+}
+
+export function resetNvidiaCircuitBreaker(): void {
+  nvidiaCircuitOpen = false;
+  nvidiaCircuitReason = null;
+  nvidiaCircuitOpenUntil = 0;
+}
+
+export function getNvidiaCircuitStatus() {
+  return {
+    circuitOpen: isNvidiaPrimaryDisabled(),
+    reason: getNvidiaDisabledReason(),
+    openUntil: nvidiaCircuitOpenUntil,
+  };
+}
 
 export interface ChatOptions {
   model?: string;
@@ -146,7 +199,7 @@ function getMockResponse(
   if (options?.response_format?.type === 'json_object') {
     return '{}';
   }
-  
+
   return "Hey! I'm Nova. I wanted to see how you're doing today!";
 }
 
@@ -167,7 +220,7 @@ class BrainRegion {
   private static readonly COOLDOWN_403_MODEL_ACCESS_MS = 60_000; // 1min if 403 looks like model access
   private rateLimiter: TokenBucket;
   private static readonly RPM_LIMIT = 50; // 50 RPM per key (headroom below NVIDIA's 60 RPM free tier)
-  
+
   public activeRequests: number = 0;
   public reservedRequests: number = 0;
 
@@ -227,23 +280,23 @@ class BrainRegion {
       }
       this.currentIndex = (this.currentIndex + 1) % total;
 
-    for (let attempt = 0; attempt < total; attempt++) {
-      const keyIdx = order[attempt];
+      for (let attempt = 0; attempt < total; attempt++) {
+        const keyIdx = order[attempt];
 
-      // Skip keys currently on cooldown (rate-limited / dead) — move on to the next.
-      const cooldownUntil = this.cooldowns.get(keyIdx) ?? 0;
-      if (now < cooldownUntil) {
-        logger.debug(`[Brain:${this.name}] Key ${keyIdx} on cooldown, skipping`, {
-          remainingMs: cooldownUntil - now,
-        });
-        continue;
-      }
+        // Skip keys currently on cooldown (rate-limited / dead) — move on to the next.
+        const cooldownUntil = this.cooldowns.get(keyIdx) ?? 0;
+        if (now < cooldownUntil) {
+          logger.debug(`[Brain:${this.name}] Key ${keyIdx} on cooldown, skipping`, {
+            remainingMs: cooldownUntil - now,
+          });
+          continue;
+        }
 
-      // Rate limit check — if bucket empty, skip this key (treat like cooldown)
-      if (!this.rateLimiter.tryConsume()) {
-        logger.debug(`[Brain:${this.name}] Key ${keyIdx} rate limit bucket empty, skipping`);
-        continue;
-      }
+        // Rate limit check — if bucket empty, skip this key (treat like cooldown)
+        if (!this.rateLimiter.tryConsume()) {
+          logger.debug(`[Brain:${this.name}] Key ${keyIdx} rate limit bucket empty, skipping`);
+          continue;
+        }
 
       try {
         const client = this.clients[keyIdx];
@@ -253,33 +306,39 @@ class BrainRegion {
         return result;
       } catch (err: any) {
         lastError = err;
-        const isRetryable = err.status === 403 || err.status === 429 || err.status >= 500 || err.name === 'NvidiaTimeoutError';
+        // Immediate fast-fail: 410 Gone (model retired), 401 Unauthorized, 403 Forbidden.
+        // Throw immediately without burning 6s attempts across all keys in this region!
+        if (err.status === 410 || err.status === 401 || err.status === 403) {
+          throw err;
+        }
+
+        const isRetryable = err.status === 429 || err.status >= 500 || err.name === 'NvidiaTimeoutError';
         if (!isRetryable) throw err;
 
-        this.setCooldown(keyIdx, err.status, err.message);
+          this.setCooldown(keyIdx, err.status, err.message);
 
-        const reason = err.status === 403
-          ? 'dead/disabled (403)'
-          : err.status === 429
-            ? 'rate-limited (429)'
-            : `error ${err.status}`;
-        logger.warn(`[Brain:${this.name}] Key ${keyIdx} failed (${attempt + 1}/${total}), rotating — ${reason}`, {
-          status: err.status,
-          error: err.message,
-          cooldownMs: this.getCooldownMs(err.status),
-        });
+          const reason = err.status === 403
+            ? 'dead/disabled (403)'
+            : err.status === 429
+              ? 'rate-limited (429)'
+              : `error ${err.status}`;
+          logger.warn(`[Brain:${this.name}] Key ${keyIdx} failed (${attempt + 1}/${total}), rotating — ${reason}`, {
+            status: err.status,
+            error: err.message,
+            cooldownMs: this.getCooldownMs(err.status),
+          });
+        }
       }
-    }
 
-    // If every key was on cooldown (nothing failed this call, nothing succeeded),
-    // surface a clear error instead of throwing null.
-    if (!lastError) {
-      const err = new Error(`[Brain:${this.name}] All ${total} key(s) on cooldown — no available key`);
-      err.name = 'AllKeysCoolingDownError';
-      logger.error(err.message);
-      throw err;
-    }
-    throw lastError;
+      // If every key was on cooldown (nothing failed this call, nothing succeeded),
+      // surface a clear error instead of throwing null.
+      if (!lastError) {
+        const err = new Error(`[Brain:${this.name}] All ${total} key(s) on cooldown — no available key`);
+        err.name = 'AllKeysCoolingDownError';
+        logger.error(err.message);
+        throw err;
+      }
+      throw lastError;
     } finally {
       this.activeRequests = Math.max(0, this.activeRequests - 1);
     }
@@ -336,11 +395,11 @@ class BrainKeyRouter {
       config.nvidia.apiKey2,
       config.nvidia.apiKey3,
       config.nvidia.apiKey4,
-      (config.nvidia as any).apiKey5  || '',
-      (config.nvidia as any).apiKey6  || '',
-      (config.nvidia as any).apiKey7  || '',
-      (config.nvidia as any).apiKey8  || '',
-      (config.nvidia as any).apiKey9  || '',
+      (config.nvidia as any).apiKey5 || '',
+      (config.nvidia as any).apiKey6 || '',
+      (config.nvidia as any).apiKey7 || '',
+      (config.nvidia as any).apiKey8 || '',
+      (config.nvidia as any).apiKey9 || '',
       (config.nvidia as any).apiKey10 || '',
       (config.nvidia as any).apiKey11 || '',
       (config.nvidia as any).apiKey12 || '',
@@ -356,51 +415,51 @@ class BrainKeyRouter {
       // ── 10–15 keys: Full 5-region architecture ────────────────────────────
       // Split: frontal gets ~40%, hippocampus+cerebellum get ~20% each,
       //        deepCortex ~15%, reserve ~15%.
-      const frontalKeys    = allKeys.slice(0, Math.ceil(n * 0.4));            // keys 1..~6
+      const frontalKeys = allKeys.slice(0, Math.ceil(n * 0.4));            // keys 1..~6
       const hippocampusKeys = allKeys.slice(Math.ceil(n * 0.4), Math.ceil(n * 0.6)); // ~keys 7-9
-      const cerebellumKeys  = allKeys.slice(Math.ceil(n * 0.6), Math.ceil(n * 0.75)); // ~keys 10-11
-      const deepCortexKeys  = allKeys.slice(Math.ceil(n * 0.75), Math.ceil(n * 0.9)); // ~keys 12-13
-      const reserveKeys     = allKeys.slice(Math.ceil(n * 0.9));                      // ~keys 14-15
+      const cerebellumKeys = allKeys.slice(Math.ceil(n * 0.6), Math.ceil(n * 0.75)); // ~keys 10-11
+      const deepCortexKeys = allKeys.slice(Math.ceil(n * 0.75), Math.ceil(n * 0.9)); // ~keys 12-13
+      const reserveKeys = allKeys.slice(Math.ceil(n * 0.9));                      // ~keys 14-15
 
-      this.frontal     = new BrainRegion('frontal',     frontalKeys);
+      this.frontal = new BrainRegion('frontal', frontalKeys);
       this.hippocampus = new BrainRegion('hippocampus', hippocampusKeys.length > 0 ? hippocampusKeys : [allKeys[1]]);
-      this.cerebellum  = new BrainRegion('cerebellum',  cerebellumKeys.length > 0 ? cerebellumKeys : [allKeys[2]]);
-      this.deepCortex  = new BrainRegion('deepCortex',  deepCortexKeys.length > 0 ? deepCortexKeys  : [allKeys[n-2]]);
-      this.reserve     = new BrainRegion('reserve',     reserveKeys.length > 0 ? reserveKeys : [allKeys[n-1]]);
+      this.cerebellum = new BrainRegion('cerebellum', cerebellumKeys.length > 0 ? cerebellumKeys : [allKeys[2]]);
+      this.deepCortex = new BrainRegion('deepCortex', deepCortexKeys.length > 0 ? deepCortexKeys : [allKeys[n - 2]]);
+      this.reserve = new BrainRegion('reserve', reserveKeys.length > 0 ? reserveKeys : [allKeys[n - 1]]);
 
     } else if (n >= 4) {
       // ── 4–9 keys: 4-region architecture (original + deepCortex) ──────────
       // Frontal gets the bulk of keys; hippocampus/cerebellum get one each;
       // deepCortex shares the last key; reserve gets key4 + key1 as failover.
       const extraKeys = allKeys.slice(4);
-      this.frontal     = new BrainRegion('frontal',     [allKeys[0], ...extraKeys.slice(0, Math.ceil(extraKeys.length / 2))]);
+      this.frontal = new BrainRegion('frontal', [allKeys[0], ...extraKeys.slice(0, Math.ceil(extraKeys.length / 2))]);
       this.hippocampus = new BrainRegion('hippocampus', [allKeys[1]]);
-      this.cerebellum  = new BrainRegion('cerebellum',  [allKeys[2]]);
-      this.deepCortex  = new BrainRegion('deepCortex',  extraKeys.length > Math.ceil(extraKeys.length / 2)
+      this.cerebellum = new BrainRegion('cerebellum', [allKeys[2]]);
+      this.deepCortex = new BrainRegion('deepCortex', extraKeys.length > Math.ceil(extraKeys.length / 2)
         ? extraKeys.slice(Math.ceil(extraKeys.length / 2))
         : [allKeys[3]]);
-      this.reserve     = new BrainRegion('reserve',     [allKeys[3], allKeys[0]]);
+      this.reserve = new BrainRegion('reserve', [allKeys[3], allKeys[0]]);
 
     } else if (n === 3) {
-      this.frontal     = new BrainRegion('frontal',     [allKeys[0]]);
+      this.frontal = new BrainRegion('frontal', [allKeys[0]]);
       this.hippocampus = new BrainRegion('hippocampus', [allKeys[1]]);
-      this.cerebellum  = new BrainRegion('cerebellum',  [allKeys[2]]);
-      this.deepCortex  = new BrainRegion('deepCortex',  [allKeys[2]]);
-      this.reserve     = new BrainRegion('reserve',     [allKeys[2]]);
+      this.cerebellum = new BrainRegion('cerebellum', [allKeys[2]]);
+      this.deepCortex = new BrainRegion('deepCortex', [allKeys[2]]);
+      this.reserve = new BrainRegion('reserve', [allKeys[2]]);
     } else if (n === 2) {
-      this.frontal     = new BrainRegion('frontal',     [allKeys[0]]);
+      this.frontal = new BrainRegion('frontal', [allKeys[0]]);
       this.hippocampus = new BrainRegion('hippocampus', [allKeys[1]]);
-      this.cerebellum  = new BrainRegion('cerebellum',  [allKeys[1]]);
-      this.deepCortex  = new BrainRegion('deepCortex',  [allKeys[1]]);
-      this.reserve     = new BrainRegion('reserve',     [allKeys[1]]);
+      this.cerebellum = new BrainRegion('cerebellum', [allKeys[1]]);
+      this.deepCortex = new BrainRegion('deepCortex', [allKeys[1]]);
+      this.reserve = new BrainRegion('reserve', [allKeys[1]]);
     } else {
       // 1 or 0 keys: degraded mode — everything shares
       const pool = n > 0 ? allKeys : ['dummy_key'];
-      this.frontal     = new BrainRegion('frontal',     pool);
+      this.frontal = new BrainRegion('frontal', pool);
       this.hippocampus = new BrainRegion('hippocampus', pool);
-      this.cerebellum  = new BrainRegion('cerebellum',  pool);
-      this.deepCortex  = new BrainRegion('deepCortex',  pool);
-      this.reserve     = new BrainRegion('reserve',     pool);
+      this.cerebellum = new BrainRegion('cerebellum', pool);
+      this.deepCortex = new BrainRegion('deepCortex', pool);
+      this.reserve = new BrainRegion('reserve', pool);
     }
 
     logger.info(
@@ -465,8 +524,12 @@ export function resolveRoutingProfile(profile: RoutingProfile): RoutingDecision 
 
 /** Safe for public health reporting: no keys, inference, or provider probes. */
 export function getNvidiaRoutingStatus() {
+  const isPrimaryDisabled = isNvidiaPrimaryDisabled();
   return {
     configured: brain.frontal.keyCount > 0 && config.nvidia.apiKey !== '',
+    primaryDisabled: config.nvidia.primaryDisabled || process.env.NVIDIA_PRIMARY_DISABLED === 'true',
+    circuitOpen: isPrimaryDisabled,
+    circuitReason: getNvidiaDisabledReason(),
     regions: {
       frontal: brain.frontal.keyCount,
       hippocampus: brain.hippocampus.keyCount,
@@ -524,11 +587,11 @@ const GEMINI_FAILOVER_MODELS = Array.from(
   ])
 );
 
-async function completeWithGeminiFallback(
+export async function completeWithGeminiFallback(
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
   options?: ChatOptions,
 ): Promise<string> {
-  const apiKey = geminiPool.getNextKey() || process.env.GEMINI_API_KEY;
+  const apiKey = geminiPool.getNextKey() || process.env.GEMINI_API_KEY || config.gemini.apiKey1;
   if (!apiKey) {
     throw new Error('No Gemini API key available for failover');
   }
@@ -601,6 +664,15 @@ async function executeWithFailover(
   try {
     return await run(primary);
   } catch (primaryErr: any) {
+    const isHardFail = primaryErr.status === 410 || primaryErr.status === 401 || primaryErr.status === 403;
+    if (isHardFail) {
+      triggerNvidiaCircuitBreaker(primaryErr.status, primaryErr.message);
+      logger.warn(`[Brain:${primary.name}] Hard failure (${primaryErr.status}) — immediately routing to Gemini failover`, {
+        error: primaryErr.message
+      });
+      return await completeWithGeminiFallback(messages, options);
+    }
+
     if (fallback && fallback !== primary) {
       logger.warn(`[Brain:${primary.name}] All keys exhausted, failing over to [Brain:${fallback.name}]`, {
         error: primaryErr.message
@@ -608,12 +680,15 @@ async function executeWithFailover(
       try {
         return await run(fallback);
       } catch (fallbackErr: any) {
+        if (fallbackErr.status === 410 || fallbackErr.status === 401 || fallbackErr.status === 403) {
+          triggerNvidiaCircuitBreaker(fallbackErr.status, fallbackErr.message);
+        }
         logger.error(`[Brain:${fallback.name}] Failover also failed`, { error: fallbackErr.message });
         // Fall through to Gemini failover / dev mock
       }
     }
 
-    if (process.env.NODE_ENV !== 'test' && (geminiPool.getNextKey() || process.env.GEMINI_API_KEY)) {
+    if (geminiPool.hasKeys() || process.env.GEMINI_API_KEY || config.gemini.apiKey1) {
       try {
         return await completeWithGeminiFallback(messages, options);
       } catch (geminiErr: any) {
@@ -638,6 +713,16 @@ export async function complete(
   options?: Omit<ChatOptions, 'model'>,
 ): Promise<string> {
   const decision = resolveRoutingProfile(profile);
+
+  // If NVIDIA is disabled or circuit-broken (e.g. 410/403/401), immediately route to Gemini without wasting latency
+  if (isNvidiaPrimaryDisabled()) {
+    logger.info('[NVIDIA] Primary disabled or circuit-broken — routing immediately to Gemini', {
+      profile: decision.profile,
+      reason: getNvidiaDisabledReason(),
+    });
+    return completeWithGeminiFallback(messages, options);
+  }
+
   logger.info('[NVIDIA] Routing completion', {
     profile: decision.profile,
     region: decision.region,
@@ -729,6 +814,18 @@ export async function* stream(
   options?: Omit<ChatOptions, 'model'>,
 ): AsyncGenerator<string, void, unknown> {
   const decision = resolveRoutingProfile(profile);
+
+  // Fast failover: if primary disabled or circuit-broken, immediately stream via Gemini
+  if (isNvidiaPrimaryDisabled()) {
+    logger.info('[NVIDIA] Primary disabled or circuit-broken — streaming via Gemini fallback', {
+      profile: decision.profile,
+      reason: getNvidiaDisabledReason(),
+    });
+    const text = await completeWithGeminiFallback(messages, options);
+    yield text;
+    return;
+  }
+
   logger.info('[NVIDIA] Routing stream', {
     profile: decision.profile,
     region: decision.region,
@@ -747,6 +844,14 @@ export async function* stream(
       return await client.chat.completions.create(payload, { signal }) as any;
     }, streamTimeoutMs);
   } catch (frontalErr: any) {
+    const isHardFail = frontalErr.status === 410 || frontalErr.status === 401 || frontalErr.status === 403;
+    if (isHardFail) {
+      triggerNvidiaCircuitBreaker(frontalErr.status, frontalErr.message);
+      const text = await completeWithGeminiFallback(messages, options);
+      yield text;
+      return;
+    }
+
     if (fallback) {
       logger.warn(`[Brain:${primary.name}] Streaming failed, falling over to reserve`, { error: frontalErr.message });
       try {
@@ -754,11 +859,14 @@ export async function* stream(
           return await client.chat.completions.create(payload, { signal }) as any;
         }, streamTimeoutMs);
       } catch (reserveErr: any) {
+        if (reserveErr.status === 410 || reserveErr.status === 401 || reserveErr.status === 403) {
+          triggerNvidiaCircuitBreaker(reserveErr.status, reserveErr.message);
+        }
         logger.error('[Brain:reserve] Streaming failover also failed', { error: reserveErr.message });
       }
     }
     if (!stream) {
-      if (process.env.NODE_ENV !== 'test' && (geminiPool.getNextKey() || process.env.GEMINI_API_KEY)) {
+      if (geminiPool.hasKeys() || process.env.GEMINI_API_KEY || config.gemini.apiKey1) {
         const text = await completeWithGeminiFallback(messages, options);
         yield text;
         return;
@@ -795,9 +903,10 @@ export async function* stream(
  * Priority: 0 = interactive (highest), >0 = background (yields under load).
  */
 export function canRunNvidia(profile: RoutingProfile, priority: number = 0): boolean {
+  if (isNvidiaPrimaryDisabled()) return false;
   const decision = resolveRoutingProfile(profile);
   const region = getRegion(decision.region);
-  
+
   if (priority > 0) {
     // Background workloads yield to interactive work by leaving concurrency headroom
     const maxBackgroundConcurrency = Math.max(1, region.keyCount * 2);
@@ -805,7 +914,7 @@ export function canRunNvidia(profile: RoutingProfile, priority: number = 0): boo
       return false;
     }
   }
-  
+
   return region.availableCapacity;
 }
 

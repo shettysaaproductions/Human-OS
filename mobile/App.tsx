@@ -18,6 +18,7 @@ import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { ambientEarService } from './src/services/ambientEarService';
 import { useAuthStore } from './src/store/useAuthStore';
 import { useSettingsStore } from './src/store/useSettingsStore';
+import { outreachCheckInService } from './src/services/outreachCheckInService';
 
 const latestUpdate = updateHistory[0];
 
@@ -28,17 +29,12 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
   const user = useAuthStore((s) => s.user);
   const ambientEarEnabled = useSettingsStore((s) => s.ambientEarEnabled);
   const privateMode = useSettingsStore((s) => s.privateMode);
-  const checkInStateRef = useRef<{ msgId: string; count: number; lastRunAt: number }>({
-    msgId: '',
-    count: 0,
-    lastRunAt: 0,
-  });
-
   // Token-Safe Outreach Check-In Cadence:
   // Normal state = IDLE (0% mic/camera, 0 tokens).
   // 1. If Nova's latest message is ignored for >= 15 minutes -> record 1 minute (+ vision snap if enabled).
   // 2. Wait 30 minutes gap -> if still ignored, record 1 minute again.
   // 3. Hard cap at 2 check-ins per unanswered message so tokens never exhaust overnight.
+  // State is persisted in SecureStore across app restarts to prevent duplicate check-ins or token drain.
   useEffect(() => {
     if (!user || !ambientEarEnabled || privateMode) {
       ambientEarService.stop().catch(() => {});
@@ -49,8 +45,11 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
     const FOLLOWUP_GAP_MS = 30 * 60 * 1000;
     const CHECKIN_DURATION_MS = 60 * 1000;
     const MAX_CHECKINS_PER_MESSAGE = 2;
+    let isChecking = false;
 
-    const checkForUnansweredOutreach = () => {
+    const checkForUnansweredOutreach = async () => {
+      if (isChecking) return;
+      isChecking = true;
       try {
         const { messages } = useChatStore.getState();
         if (!messages || messages.length === 0) return;
@@ -71,11 +70,9 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
           return;
         }
 
-        const state = checkInStateRef.current;
+        let state = await outreachCheckInService.loadState();
         if (state.msgId !== latestMsg.id) {
-          state.msgId = latestMsg.id;
-          state.count = 0;
-          state.lastRunAt = 0;
+          state = await outreachCheckInService.resetForNewMessage(latestMsg.id);
         }
 
         if (state.count >= MAX_CHECKINS_PER_MESSAGE) {
@@ -86,15 +83,17 @@ function AppContent({ navigationRef }: { navigationRef: any }) {
         const elapsedSinceMsg = now - latestTs;
 
         if (state.count === 0 && elapsedSinceMsg >= INITIAL_IGNORE_MS) {
-          state.count = 1;
-          state.lastRunAt = now;
+          await outreachCheckInService.recordCheckIn(latestMsg.id, 1);
           ambientEarService.runIgnoreCheckInWindow(CHECKIN_DURATION_MS, true).catch(() => {});
         } else if (state.count === 1 && now - state.lastRunAt >= FOLLOWUP_GAP_MS) {
-          state.count = 2;
-          state.lastRunAt = now;
+          await outreachCheckInService.recordCheckIn(latestMsg.id, 2);
           ambientEarService.runIgnoreCheckInWindow(CHECKIN_DURATION_MS, true).catch(() => {});
         }
-      } catch {}
+      } catch (err) {
+        console.warn('[App] checkForUnansweredOutreach error:', err);
+      } finally {
+        isChecking = false;
+      }
     };
 
     checkForUnansweredOutreach();

@@ -38,11 +38,17 @@ function optionalEnv(key: string, defaultValue: string): string {
   const value = process.env[key];
   const resolved = value && value.trim() !== '' ? value.trim() : defaultValue;
   
-  // Auto-upgrade retired models (Llama 3.1 8B retired Aug 26, 2026, 70B retired, Nemotron-49B preview retired)
-  // to active meta/llama-3.2-11b-vision-instruct so stale Render environment variables don't crash with 410 Gone.
+  // Auto-upgrade retired models (Llama 3.1 8B retired Aug 26, 2026, 70B retired, Nemotron-49B preview retired, Llama 3.2 11B vision retired 410 Gone)
+  // to active meta/llama-3.3-70b-instruct so stale Render environment variables don't crash with 410 Gone.
   const lower = resolved.toLowerCase();
-  if (lower.includes('70b-instruct') || lower.includes('3.1-8b-instruct') || lower.includes('nemotron-super-49b') || lower.includes('nemotron-70b')) {
-    return 'meta/llama-3.2-11b-vision-instruct';
+  if (
+    lower.includes('70b-instruct') ||
+    lower.includes('3.1-8b-instruct') ||
+    lower.includes('nemotron-super-49b') ||
+    lower.includes('nemotron-70b') ||
+    lower.includes('llama-3.2-11b')
+  ) {
+    return 'meta/llama-3.3-70b-instruct';
   }
   // Auto-upgrade deprecated Gemini models (2.5-flash, 2.0-flash, 1.5-flash returning 404)
   // to active supported production model gemini-3.8-flash so stale environment variables don't fail.
@@ -70,6 +76,7 @@ export const config = {
 
 
   nvidia: {
+    primaryDisabled: optionalEnv('NVIDIA_PRIMARY_DISABLED', 'false') === 'true',
     apiKey:   optionalEnv('NVIDIA_API_KEY',    ''),  // Key 1:  Frontal Cortex (real-time chat)
     apiKey2:  optionalEnv('NVIDIA_API_KEY_2',  ''),  // Key 2:  Hippocampus (memory)
     apiKey3:  optionalEnv('NVIDIA_API_KEY_3',  ''),  // Key 3:  Cerebellum (background)
@@ -86,8 +93,8 @@ export const config = {
     apiKey14: optionalEnv('NVIDIA_API_KEY_14', ''),  // Key 14: Deep Cortex overflow
     apiKey15: optionalEnv('NVIDIA_API_KEY_15', ''),  // Key 15: Emergency reserve
     baseUrl:   optionalEnv('NVIDIA_BASE_URL',   'https://integrate.api.nvidia.com/v1'),
-    chatModel: optionalEnv('NVIDIA_CHAT_MODEL', 'meta/llama-3.2-11b-vision-instruct'),
-    deepModel: optionalEnv('NVIDIA_DEEP_MODEL', 'meta/llama-3.2-11b-vision-instruct'),
+    chatModel: optionalEnv('NVIDIA_CHAT_MODEL', 'meta/llama-3.3-70b-instruct'),
+    deepModel: optionalEnv('NVIDIA_DEEP_MODEL', 'meta/llama-3.3-70b-instruct'),
   },
 
   // Optional in Phase 1 — Supabase is not yet used.

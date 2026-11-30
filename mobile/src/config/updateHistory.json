@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.3.45-beta",
+    "date": "2026-11-30",
+    "title": "⚡ AI Resilience & Outreach Persistence",
+    "message": [
+      "AI Fast Circuit Breaker: Auto-routes immediately to high-speed Gemini 3.8/3.7/3.5/2.5 without delay if NVIDIA endpoints are degraded or unavailable.",
+      "Persistent Outreach Cadence: Smart 15m -> 1m (+30m gap -> 1m, max 2) outreach check-in state now persists in SecureStore across app restarts, preserving tokens and battery.",
+      "AI & Outreach Diagnostics: New real-time diagnostics card showing OTA ID, release channel, voiceprint enrollment status, and today's check-in metrics."
+    ]
+  },
+  {
     "version": "0.3.44-beta",
     "date": "2026-11-29",
     "title": "⚙️ Direct Settings Access & Voiceprint Setup",
