@@ -38,8 +38,20 @@ export class DeviceRegistry {
       }
     }
 
-    this.devices.set(manifest.id, adapter);
-    return { ...manifest, capabilities: [...manifest.capabilities] };
+    // Snapshot identity and capabilities at registration. A retained adapter
+    // must not be able to rewrite its owner or expand its permissions later.
+    const registeredManifest: DeviceManifest = {
+      ...manifest,
+      capabilities: [...manifest.capabilities],
+    };
+    const registeredAdapter: DeviceAdapter = {
+      manifest: registeredManifest,
+      execute: (capability, payload) => adapter.execute(capability, payload),
+      ...(adapter.stop ? { stop: () => adapter.stop!() } : {}),
+    };
+
+    this.devices.set(registeredManifest.id, registeredAdapter);
+    return { ...registeredManifest, capabilities: [...registeredManifest.capabilities] };
   }
 
   listForOwner(ownerId: string): DeviceManifest[] {

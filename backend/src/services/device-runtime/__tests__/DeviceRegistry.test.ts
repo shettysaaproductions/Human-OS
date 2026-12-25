@@ -27,6 +27,26 @@ describe('DeviceRegistry', () => {
     expect(registry.listForOwner('user-1').map((device) => device.id)).toEqual(['phone-1']);
   });
 
+  it('snapshots the registered manifest so later mutation cannot change ownership or capabilities', async () => {
+    const registry = new DeviceRegistry();
+    const adapter = makeAdapter();
+    registry.register(adapter);
+
+    adapter.manifest.ownerId = 'user-2';
+    adapter.manifest.capabilities.push('appliance.control');
+
+    expect(registry.listForOwner('user-1')).toHaveLength(1);
+    expect(registry.listForOwner('user-2')).toHaveLength(0);
+    await expect(registry.execute({
+      ownerId: 'user-1',
+      deviceId: 'phone-1',
+      capability: 'appliance.control',
+      payload: { enabled: true },
+      permissionGranted: true,
+      confirmedByUser: true,
+    })).rejects.toMatchObject({ code: 'CAPABILITY_UNAVAILABLE' });
+  });
+
   it('requires a granted permission before adapter execution', async () => {
     const registry = new DeviceRegistry();
     const adapter = makeAdapter();
