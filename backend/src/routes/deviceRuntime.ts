@@ -6,6 +6,7 @@ import {
   deviceRegistry,
   getCapabilitiesForDevice,
 } from '../services/device-runtime';
+import { deviceRuntimeStateService } from '../services/device-runtime/DeviceRuntimeStateService';
 
 export const deviceRuntimeRouter: Router = Router();
 
@@ -18,6 +19,15 @@ const DEVICE_KINDS: DeviceKind[] = [
   'appliance',
   'embedded',
 ];
+
+function ownerIdFromRequest(req: Request, res: Response): string | null {
+  const ownerId = (req as any).user?.id as string | undefined;
+  if (!ownerId) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return null;
+  }
+  return ownerId;
+}
 
 /**
  * Describes the adapter contract and device classes supported by the runtime.
@@ -43,19 +53,57 @@ deviceRuntimeRouter.get('/catalog', (_req: Request, res: Response): void => {
   });
 });
 
-/** Returns only devices registered to the authenticated account in this process. */
-deviceRuntimeRouter.get('/me', (req: Request, res: Response): void => {
-  const ownerId = (req as any).user?.id as string | undefined;
-  if (!ownerId) {
-    res.status(401).json({ error: 'Unauthorized' });
-    return;
-  }
+/** Returns process-local adapter registrations and durable account safety state. */
+deviceRuntimeRouter.get('/me', async (req: Request, res: Response): Promise<void> => {
+  const ownerId = ownerIdFromRequest(req, res);
+  if (!ownerId) return;
 
-  res.status(200).json({
-    runtime: 'Nova Device Runtime',
-    stage: 'adapter-foundation',
-    persistence: 'process-local-prototype',
-    devices: deviceRegistry.listForOwner(ownerId),
-    agentStopped: deviceRegistry.isOwnerStopped(ownerId),
-  });
+  try {
+    const state = await deviceRuntimeStateService.getForOwner(ownerId);
+    res.status(200).json({
+      runtime: 'Nova Device Runtime',
+      stage: 'adapter-foundation',
+      persistence: {
+        registrations: 'process-local-prototype',
+        emergencyStop: 'durable-account-state',
+      },
+      devices: deviceRegistry.listForOwner(ownerId),
+      agentStopped: state.agentStopped || deviceRegistry.isOwnerStopped(ownerId),
+      stoppedAt: state.stoppedAt,
+    });
+  } catch {
+    res.status(503).json({ error: 'Device runtime safety state is unavailable.' });
+  }
+});
+
+/** Persist the account kill switch before attempting best-effort local adapter stops. */
+deviceRuntimeRouter.post('/stop', async (req: Request, res: Response): Promise<void> => {
+  const ownerId = ownerIdFromRequest(req, res);
+  if (!ownerId) return;
+
+  try {
+    const state = await deviceRuntimeStateService.stopOwner(ownerId);
+    try {
+      await deviceRegistry.stopOwner(ownerId);
+    } catch {
+      // The durable stop remains active even if a local adapter stop hook fails.
+    }
+    res.status(200).json({ success: true, ...state });
+  } catch {
+    res.status(503).json({ error: 'Emergency stop could not be persisted; device actions must remain unavailable.' });
+  }
+});
+
+/** Reactivation is an explicit authenticated action by the account owner. */
+deviceRuntimeRouter.post('/reactivate', async (req: Request, res: Response): Promise<void> => {
+  const ownerId = ownerIdFromRequest(req, res);
+  if (!ownerId) return;
+
+  try {
+    const state = await deviceRuntimeStateService.reactivateOwner(ownerId);
+    deviceRegistry.reactivateOwner(ownerId);
+    res.status(200).json({ success: true, ...state });
+  } catch {
+    res.status(503).json({ error: 'Device runtime could not be reactivated because safety state is unavailable.' });
+  }
 });
