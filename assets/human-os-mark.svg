@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">Human-OS mark</title><desc id="desc">A stylized human profile containing a connected neural brain, framed by a soft violet and cyan orbit.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0B1024"/><stop offset="1" stop-color="#25164C"/></linearGradient>
+ <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#BBA7FF"/><stop offset=".55" stop-color="#8057F5"/><stop offset="1" stop-color="#39D4E8"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect x="18" y="18" width="476" height="476" rx="132" fill="url(#bg)" stroke="#9B85F5" stroke-opacity=".55" stroke-width="8"/>
+<ellipse cx="256" cy="255" rx="190" ry="190" fill="none" stroke="#8A72F0" stroke-opacity=".25" stroke-width="5"/>
+<path d="M348 105c-20-25-54-38-91-34-63 6-111 55-113 118-1 25 6 48 18 67 7 12 10 25 8 39l-9 57c-2 14 9 26 23 26h40c14 0 25 11 25 25v22h82c20 0 34-19 27-38l-13-34c-5-14-1-30 10-40 25-23 41-56 41-93 0-44-20-84-48-115z" fill="url(#a)" opacity=".96" filter="url(#glow)"/>
+<path d="M239 112c-31 3-56 28-56 59 0 13 4 25 12 34-13 8-21 23-21 40 0 22 15 41 35 46-5 8-8 17-8 27 0 26 21 47 47 47 13 0 25-5 34-14 8 8 19 13 31 13 25 0 45-20 45-45 0-12-5-23-13-31 14-8 23-23 23-39 0-19-12-36-29-43 4-7 7-16 7-25 0-27-22-49-49-49-13 0-25 5-34 14-7-21-27-36-51-34z" fill="#14132D" stroke="#E6DFFF" stroke-width="5"/>
+<g fill="none" stroke="#BBA7FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M235 145v45l-28 25v45l28 22v42M276 142v38l25 18v42l-25 20v48M211 215h-24M235 190h40M301 198h26M235 282h41M276 260h48"/>
+</g>
+<g fill="#53D8E7" stroke="#F4EFFF" stroke-width="3">
+<circle cx="235" cy="145" r="9"/><circle cx="235" cy="190" r="8"/><circle cx="207" cy="215" r="8"/><circle cx="235" cy="282" r="8"/><circle cx="276" cy="142" r="8"/><circle cx="301" cy="198" r="8"/><circle cx="276" cy="260" r="8"/><circle cx="324" cy="260" r="8"/><circle cx="235" cy="324" r="8"/>
+</g>
+<path d="M111 358c32 54 85 87 145 87s113-33 145-87" fill="none" stroke="#39D4E8" stroke-width="7" stroke-linecap="round" opacity=".75"/>
+</svg>
