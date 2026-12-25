@@ -9,6 +9,7 @@ import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { ChatScreen } from '../screens/ChatScreen';
 import { DiagnosticsScreen } from '../screens/DiagnosticsScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
+import { DeviceRuntimeScreen } from '../screens/DeviceRuntimeScreen';
 import { PreferencesScreen } from '../screens/PreferencesScreen';
 import { UpdateHistoryScreen } from '../screens/UpdateHistoryScreen';
 import { FeedbackScreen } from '../screens/FeedbackScreen';
@@ -53,6 +54,7 @@ export function AppNavigator({ navigationRef }: AppNavigatorProps) {
               <Stack.Screen name="Chat" component={ChatScreen} />
               <Stack.Screen name="Diagnostics" component={DiagnosticsScreen} />
               <Stack.Screen name="Settings" component={SettingsScreen} />
+              <Stack.Screen name="DeviceRuntime" component={DeviceRuntimeScreen} />
               <Stack.Screen name="Preferences" component={PreferencesScreen} />
               <Stack.Screen name="UpdateHistory" component={UpdateHistoryScreen} />
               <Stack.Screen name="Feedback" component={FeedbackScreen} />
