@@ -34,6 +34,8 @@ export function DeviceRuntimeScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [cloudError, setCloudError] = useState('');
+  const [pairedDevice, setPairedDevice] = useState<any>(null);
+  const [pairError, setPairError] = useState('');
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -41,8 +43,12 @@ export function DeviceRuntimeScreen() {
       const local = await androidDeviceAdapter.inspect();
       setSnapshot(local);
       try {
-        const catalog = await androidDeviceAdapter.getCloudCatalog();
+        const [catalog, devices] = await Promise.all([
+          androidDeviceAdapter.getCloudCatalog(),
+          androidDeviceAdapter.getPairedDevices(),
+        ]);
         setCloudCatalog(catalog);
+        setPairedDevice(devices.find((device: any) => device.device_id === local.deviceId) || null);
         setCloudError('');
       } catch {
         setCloudError('Cloud runtime is currently unreachable. Local permission status is still available.');
@@ -55,6 +61,20 @@ export function DeviceRuntimeScreen() {
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  const pairThisPhone = async () => {
+    if (!snapshot || busy) return;
+    setBusy('pair-device');
+    setPairError('');
+    try {
+      const result = await androidDeviceAdapter.registerDevice(snapshot);
+      setPairedDevice(result.device);
+    } catch (error: any) {
+      setPairError(error?.response?.data?.error || 'Could not pair this phone with your Nova account.');
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const request = async (capability: 'camera.capture' | 'microphone.listen' | 'notifications.send') => {
     const label = capability === 'camera.capture' ? 'camera' : capability === 'microphone.listen' ? 'microphone' : 'notifications';
@@ -141,12 +161,22 @@ export function DeviceRuntimeScreen() {
           </View>
           <Text style={[styles.muted, { color: colors.textSecondary, marginTop: 14 }]}>Local device identity</Text>
           <Text selectable style={[styles.deviceId, { color: colors.textPrimary }]}>{snapshot?.deviceId || 'Generating…'}</Text>
-          <Text style={[styles.note, { color: colors.textSecondary }]}>This ID is stored securely on this phone. It is not yet a cloud-paired device identity.</Text>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>This installation ID is stored in Android SecureStore. It is not uploaded until you choose to pair this phone.</Text>
         </View>
 
         <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>HARDWARE CAPABILITIES</Text>
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           {loading && !snapshot ? <ActivityIndicator style={{ padding: 24 }} color="#8B5CF6" /> : snapshot?.capabilities.map(renderCapability)}
+        </View>
+
+        <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>ACCOUNT DEVICE PAIRING</Text>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, padding: 16 }]}>
+          <Text style={[styles.capabilityTitle, { color: colors.textPrimary }]}>{pairedDevice ? 'This phone is paired' : 'Pair this phone with Nova'}</Text>
+          <Text style={[styles.description, { color: colors.textSecondary, marginTop: 6 }]}>{pairedDevice ? `${pairedDevice.name} · ${pairedDevice.platform} · Account registry active` : 'Pairing adds this installation to your authenticated account device registry. It does not enable remote control.'}</Text>
+          {pairError ? <Text style={[styles.description, { color: '#DC2626', marginTop: 8 }]}>{pairError}</Text> : null}
+          <TouchableOpacity onPress={pairThisPhone} disabled={!snapshot || !!busy || !!pairedDevice} style={[styles.pairButton, { opacity: !snapshot || !!busy || !!pairedDevice ? 0.55 : 1 }]}>
+            {busy === 'pair-device' ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.pairButtonText}>{pairedDevice ? 'Paired to account' : 'Pair this phone'}</Text>}
+          </TouchableOpacity>
         </View>
 
         <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>CLOUD CONNECTION</Text>
@@ -196,6 +226,8 @@ const styles = StyleSheet.create({
   privacy: { fontSize: 10, color: '#D97706', marginTop: 4 },
   statusPill: { borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 },
   action: { minWidth: 66, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8 },
+  pairButton: { backgroundColor: '#8B5CF6', borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 14 },
+  pairButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
   safety: { backgroundColor: 'rgba(22,163,74,0.08)', borderColor: 'rgba(22,163,74,0.22)', borderWidth: 1, borderRadius: 14, padding: 14, marginTop: 20 },
   safetyTitle: { color: '#16A34A', fontSize: 13, fontWeight: '800', marginBottom: 8 },
   safetyText: { color: '#64748B', fontSize: 11, lineHeight: 18 },

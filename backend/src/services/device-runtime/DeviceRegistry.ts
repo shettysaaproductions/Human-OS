@@ -6,6 +6,7 @@ import {
   DeviceRuntimeError,
 } from './types';
 import { DEVICE_CAPABILITIES } from './capabilities';
+import { deviceRuntimeStateService } from './DeviceRuntimeStateService';
 
 /**
  * Process-local first iteration of Nova's device registry.
@@ -15,6 +16,8 @@ import { DEVICE_CAPABILITIES } from './capabilities';
  * device attestation, and real hardware drivers are separate milestones.
  */
 export class DeviceRegistry {
+  constructor(private readonly durableStopCheck: (ownerId: string) => Promise<boolean> = async () => false) {}
+
   private readonly devices = new Map<string, DeviceAdapter>();
   private readonly stoppedOwners = new Set<string>();
 
@@ -64,7 +67,9 @@ export class DeviceRegistry {
   }
 
   async execute(request: CapabilityRequest): Promise<DeviceExecutionResult> {
-    if (this.stoppedOwners.has(request.ownerId)) {
+    // Fail closed if durable account safety state cannot be read.
+    const durablyStopped = await this.durableStopCheck(request.ownerId);
+    if (durablyStopped || this.stoppedOwners.has(request.ownerId)) {
       throw new DeviceRuntimeError(
         'AGENT_STOPPED',
         'Nova is stopped for this account. Reactivate the agent before using devices.',
@@ -148,4 +153,7 @@ export class DeviceRegistry {
   }
 }
 
-export const deviceRegistry = new DeviceRegistry();
+export const deviceRegistry = new DeviceRegistry(async (ownerId) => {
+  const state = await deviceRuntimeStateService.getForOwner(ownerId);
+  return state.agentStopped;
+});
