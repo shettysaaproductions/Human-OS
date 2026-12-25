@@ -33,6 +33,7 @@ import presenceRouter from './routes/presence';
 import { visionRouter } from './routes/vision';
 import { voiceRouter } from './routes/voice';
 import { ambientRouter } from './routes/ambient';
+import { deviceRuntimeRouter } from './routes/deviceRuntime';
 import { dbHealthService } from './services/DatabaseHealthService';
 import { degradedMode } from './services/DegradedModeService';
 import { authenticateUser } from './middleware/auth';
@@ -162,6 +163,7 @@ export function createApp(): express.Application {
   apiRouter.use('/vision', authenticateUser, visionRouter);
   apiRouter.use('/voice', authenticateUser, voiceRouter);
   apiRouter.use('/ambient', authenticateUser, ambientRouter);
+  apiRouter.use('/devices', authenticateUser, deviceRuntimeRouter);
 
   // Mount the API router
   app.use('/api', apiRouter);
