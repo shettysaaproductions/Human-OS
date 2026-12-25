@@ -1,0 +1,30 @@
+name: Mobile Typecheck
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-typecheck.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: mobile/yarn.lock
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --non-interactive
+      - name: Typecheck
+        run: yarn typecheck

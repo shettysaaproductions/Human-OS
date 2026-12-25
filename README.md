@@ -10,7 +10,7 @@
 
 **Always living. Always learning. Always yours.**
 
-[Vision](docs/PRODUCT_PHILOSOPHY.md) · [Architecture](docs/ARCHITECTURE.md) · [Project overview](docs/PROJECT_OVERVIEW.md) · [Roadmap](docs/ROADMAP.md) · [Safety & kill switch](docs/AGENCY_AND_SAFETY.md) · [Contributing](CONTRIBUTING.md)
+[Vision](docs/PRODUCT_PHILOSOPHY.md) · [Architecture](docs/ARCHITECTURE.md) · [Project overview](docs/PROJECT_OVERVIEW.md) · [Roadmap](docs/ROADMAP.md) · [Safety & kill switch](docs/AGENCY_AND_SAFETY.md) · [Nova Device Runtime](docs/NOVA_DEVICE_RUNTIME.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -47,6 +47,14 @@ Nova is designed to learn the context you choose to share: your routines, relati
 - **Local, cloud, or hybrid intelligence:** Compatible devices may run local models, use cloud models, or combine both according to compute, connectivity, privacy, latency, and energy constraints.
 - **Permissioned integrations:** Hardware and software access remains scoped, visible, revocable, and bounded by device and platform support.
 - **Your control stays yours:** Pause, revoke access, require confirmation, or trigger the emergency kill switch. Intelligence is not authority.
+
+## Nova Device Runtime: the first hardware portability foundation
+
+The backend now includes the first **Nova Device Runtime (NDR)** foundation: typed device manifests, capability catalog, owner-scoped adapter registry, permission and confirmation gates, and an authenticated capability catalog API. It is designed to become the bridge between Nova's shared identity/memory and compatible hardware.
+
+The existing mobile app already has Expo-based voice/audio code and a backend camera-vision endpoint. The current runtime milestone does not yet register those native modules as device adapters or provide remote physical-device execution.
+
+**Current milestone:** adapter foundation and policy tests. The registry is process-local; durable pairing, mobile adapter integration, real external device drivers, distributed emergency stop, and robotics safety controllers remain future milestones. See [Nova Device Runtime](docs/NOVA_DEVICE_RUNTIME.md).
 
 ## The Human-OS mobile experience
 
