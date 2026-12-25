@@ -10,6 +10,10 @@ The default agent identity is **Nova**. The person should be able to rename it, 
 
 **Always living. Always learning. Always yours.** This is the product aspiration: a persistent companion experience that remains available when enabled, learns from user-approved context, and stays under the person's control.
 
+> **Your AI lives in your palm. If it ever stops following your heart, you can shut that brain down—instantly.**
+>
+> The person remains in charge. The emergency stop must halt agent activity; it is separate from deleting memories or account data.
+
 ## A newborn learning your world
 
 The product analogy is a newborn entering a new world. At first, the agent does not know your routines, relationships, interests, ambitions, projects, or dreams. Through conversations and information you explicitly choose to share, it can gradually build a useful understanding of what matters to you.
