@@ -30,6 +30,18 @@ The product vision includes reaching the same personal agent from the Human-OS a
 
 A channel connection must be independently revocable. Disconnecting a channel should stop new messages and actions through that channel without silently deleting the user's underlying Human-OS memory.
 
+## Physical devices and robotics
+
+Hardware access is not one blanket permission. Each adapter must request and enforce capability-specific scopes. Camera capture, microphone recording, speaker output, display content, location, motion, and actuator control should be separate permissions with visible state and revocation.
+
+For robotics or any device that can move, heat, apply force, unlock, dispense, or otherwise affect the physical world:
+- Put a deterministic safety controller between agent intent and the actuator.
+- Enforce hard limits, safe operating envelopes, watchdogs, and fail-safe states independently of model output.
+- Require explicit, context-specific authorization for consequential physical actions.
+- Provide a hardware-level emergency stop where applicable; a cloud kill switch alone is not sufficient.
+- On loss of network, identity, authorization, or safety telemetry, stop or enter a predefined safe state.
+- Test on actual hardware and document supported firmware and operating conditions.
+
 ## Actions that require explicit confirmation
 
 At minimum, require explicit user confirmation immediately before:
@@ -72,6 +84,12 @@ Marking Nova DEAD must not silently erase memories, conversation history, or acc
 - Provide visible pause, channel-disconnect, and emergency-stop controls.
 - Fail closed when authorization, identity, or policy state is uncertain.
 - Make the action result and any failure clear to the user.
+
+## Portable hardware compatibility
+
+Human-OS may be adapted to phones, desktops, smart displays, dedicated AI devices, robotics platforms, and connected appliances only where a supported runtime and integration interface exist. Each device must declare its capabilities; the agent must not infer access from a product category or claim universal compatibility. Smart chargers and docks, for example, may expose only charging state, buttons, indicators, or a small display—and only if the manufacturer provides an API or supported runtime.
+
+A hardware abstraction layer should enforce capability discovery, device authentication, least privilege, firmware/runtime trust, and per-device revocation. Embedded deployments must protect provider keys and user data using platform-appropriate secure storage.
 
 ## Always-available behavior and device access
 
