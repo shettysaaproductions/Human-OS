@@ -2,13 +2,15 @@
 
 ![Human-OS — your personal AI, connected to your world](assets/human-os-hero.svg)
 
+![Human-OS neural identity mark](assets/human-os-mark.svg)
+
 # HUMAN-OS
 
 ### A persistent, memory-centric AI companion platform
 
 **From isolated conversations to continuity over time.**
 
-[Product philosophy](docs/PRODUCT_PHILOSOPHY.md) · [Architecture](docs/ARCHITECTURE.md) · [Project overview](docs/PROJECT_OVERVIEW.md) · [Roadmap](docs/ROADMAP.md) · [Safety](docs/AGENCY_AND_SAFETY.md) · [Contributing](CONTRIBUTING.md)
+[Product philosophy](docs/PRODUCT_PHILOSOPHY.md) · [Architecture](docs/ARCHITECTURE.md) · [Interface showcase](docs/INTERFACE_SHOWCASE.md) · [Project overview](docs/PROJECT_OVERVIEW.md) · [Roadmap](docs/ROADMAP.md) · [Safety](docs/AGENCY_AND_SAFETY.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
