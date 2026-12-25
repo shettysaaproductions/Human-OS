@@ -766,6 +766,18 @@ export function SettingsScreen() {
           <SettingsRow label="Quiet hours (10pm – 8am)" value={quietHoursEnabled} onToggle={setQuietHoursEnabled} />
         </View>
 
+        {/* Nova Device Runtime */}
+        <Text style={[st.sectionLabel, { color: colors.textSecondary }]}>📱 NOVA HARDWARE</Text>
+        <View style={[st.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <TouchableOpacity style={st.row} onPress={() => navigation.navigate('DeviceRuntime')}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={[st.rowLabel, { color: colors.textPrimary }]}>Android Device Runtime</Text>
+              <Text style={[st.rowSub, { color: colors.textSecondary }]}>Camera, microphone, speaker, haptics and permissions</Text>
+            </View>
+            <Text style={[st.chevron, { color: colors.textSecondary }]}>›</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Privacy */}
         <Text style={[st.sectionLabel, { color: colors.textSecondary }]}>🔒 PRIVACY</Text>
         <View style={[st.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
