@@ -2895,6 +2895,11 @@ function KgExplorerContent() {
             </View>
           </GestureDetector>
 
+          {/* Lightweight gesture guidance; pinch and drag remain the primary canvas controls. */}
+          <View pointerEvents="none" style={styles.gestureHint}>
+            <Text style={styles.gestureHintText}>PINCH TO ZOOM  ·  DRAG TO EXPLORE  ·  TAP A NODE</Text>
+          </View>
+
           {/* Floating Compact HUD Zoom & Center Controls */}
           <View style={styles.compactHud}>
             <TouchableOpacity style={styles.hudCircleBtn} onPress={handleZoomIn} activeOpacity={0.7}>
@@ -3525,18 +3530,31 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3
   },
 
+  gestureHint: {
+    position: 'absolute', top: 12, left: 12, zIndex: 20,
+    backgroundColor: 'rgba(17,18,31,0.78)',
+    borderWidth: 1, borderColor: 'rgba(167,139,250,0.24)',
+    borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7
+  },
+  gestureHintText: {
+    color: '#C4B5FD', fontSize: 9, fontWeight: '800', letterSpacing: 0.55
+  },
+
   // Compact floating HUD on the bottom-right
   compactHud: {
-    position: 'absolute', right: 16, bottom: 24,
-    backgroundColor: 'rgba(24,24,27,0.85)', borderRadius: 24,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
-    padding: 4, gap: 6, elevation: 8
+    position: 'absolute', right: 14, bottom: 24,
+    backgroundColor: 'rgba(24,24,35,0.92)', borderRadius: 26,
+    borderWidth: 1, borderColor: 'rgba(167,139,250,0.24)',
+    padding: 5, gap: 7, elevation: 10,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.32, shadowRadius: 10
   },
   hudCircleBtn: {
-    width: 38, height: 38, borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.06)', justifyContent: 'center', alignItems: 'center'
+    width: 42, height: 42, borderRadius: 21,
+    backgroundColor: 'rgba(255,255,255,0.075)', borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.07)',
+    justifyContent: 'center', alignItems: 'center'
   },
-  hudCircleText: { color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' },
+  hudCircleText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
 
   // Detail Sheet Card
   detailCard: {
