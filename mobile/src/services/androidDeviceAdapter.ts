@@ -56,7 +56,7 @@ export const androidDeviceAdapter = {
   async inspect(): Promise<AndroidDeviceSnapshot> {
     const deviceId = await getDeviceId();
     const [camera, microphone, notifications] = await Promise.all([
-      Camera.getCameraPermissionsAsync().catch(() => null),
+      Camera.Camera.getCameraPermissionsAsync().catch(() => null),
       Audio.getRecordingPermissionsAsync().catch(() => null),
       Notifications.getPermissionsAsync().catch(() => null),
     ]);
@@ -128,7 +128,7 @@ export const androidDeviceAdapter = {
   async requestPermission(capability: 'camera.capture' | 'microphone.listen' | 'notifications.send'): Promise<PermissionState> {
     if (Platform.OS !== 'android') return 'unavailable';
     if (capability === 'camera.capture') {
-      return normalizePermission(await Camera.requestCameraPermissionsAsync());
+      return normalizePermission(await Camera.Camera.requestCameraPermissionsAsync());
     }
     if (capability === 'microphone.listen') {
       return normalizePermission(await Audio.requestRecordingPermissionsAsync());
