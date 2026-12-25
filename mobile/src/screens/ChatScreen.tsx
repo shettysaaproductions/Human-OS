@@ -1805,7 +1805,7 @@ export function ChatScreen() {
             </View>
           </View>
         ) : (
-          <View style={[s.header, { borderBottomColor: colors.border }]}>
+          <View style={[s.header, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
             <TouchableOpacity onPress={() => navigation.navigate('Settings')} style={s.headerLeft} activeOpacity={0.7} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
               <View style={s.novaAvatar}>
                 <Text style={s.novaAvatarText}>N</Text>
@@ -2643,20 +2643,22 @@ const s = StyleSheet.create({
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 12, paddingVertical: 10,
+    paddingHorizontal: 16, paddingVertical: 12,
     borderBottomWidth: 1,
-    backgroundColor: 'rgba(255,255,255,0.02)'
+    backgroundColor: 'rgba(255,255,255,0.025)'
   },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },
   novaAvatar: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#8B5CF6',
-    alignItems: 'center', justifyContent: 'center'
+    width: 42, height: 42, borderRadius: 21, backgroundColor: '#8057F5',
+    borderWidth: 1, borderColor: 'rgba(196,181,253,0.65)',
+    alignItems: 'center', justifyContent: 'center',
+    shadowColor: '#8B5CF6', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.28, shadowRadius: 8, elevation: 4
   },
   novaAvatarText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
-  headerTitle: { fontSize: 16, fontWeight: 'bold' },
+  headerTitle: { fontSize: 17, fontWeight: '800', letterSpacing: 0.1 },
   headerSubtitle: { fontSize: 11 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  headerBtn: { padding: 4, alignItems: 'center', justifyContent: 'center' },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  headerBtn: { paddingHorizontal: 7, paddingVertical: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   headerBtnText: { fontSize: 17 },
   listContent: { padding: 16, paddingBottom: 8 },
   bubbleContainer: {
@@ -2681,20 +2683,24 @@ const s = StyleSheet.create({
   emptyChatText: { fontSize: 22, fontWeight: 'bold', marginBottom: 10 },
   emptyChatSubtext: { fontSize: 15, textAlign: 'center', lineHeight: 22 },
   inputContainer: {
-    flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 10,
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    borderTopWidth: 1,
-    alignItems: 'flex-end', gap: 10
+    flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 10,
+    marginHorizontal: 6, marginBottom: 4,
+    backgroundColor: 'rgba(255,255,255,0.045)',
+    borderWidth: 1, borderColor: 'rgba(139,92,246,0.16)',
+    borderRadius: 24,
+    alignItems: 'flex-end', gap: 8,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 2
   },
   input: {
     flex: 1,
-    borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10,
-    fontSize: 16, maxHeight: 120, lineHeight: 22,
+    borderRadius: 22, paddingHorizontal: 17, paddingVertical: 13,
+    fontSize: 16, minHeight: 48, maxHeight: 124, lineHeight: 22,
     textAlignVertical: 'center',
   },
   sendBtn: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#8B5CF6',
-    alignItems: 'center', justifyContent: 'center'
+    width: 42, height: 42, borderRadius: 21, backgroundColor: '#8057F5',
+    alignItems: 'center', justifyContent: 'center',
+    shadowColor: '#8057F5', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.3, shadowRadius: 7, elevation: 4
   },
   sendBtnDisabled: {
     backgroundColor: '#333'
