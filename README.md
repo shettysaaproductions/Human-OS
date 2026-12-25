@@ -82,6 +82,29 @@ flowchart TD
 
 This is a conceptual view of the documented system boundaries, not a claim that every planned subsystem is complete or independently production-validated.
 
+## Mobile application
+
+Human-OS is being developed as a **mobile-first personal AI companion application**. Nova is the default assistant identity and is designed to be renameable and personalized by the person using it.
+
+The mobile experience is intended to bring conversation, connected memory exploration, and personal context into one place:
+
+- **Nova Chat:** a mobile conversation interface with assistant presence, chat, and quick actions.
+- **Neural Galaxy:** an interactive memory map with 2D / 3D exploration, category filters, connected nodes, and zoom / pan navigation.
+- **Personal memory views:** Galaxy, Tree, Emotions, Goals, and Timeline.
+- **Multimodal direction:** chat, audio conversations, and video-call-style interaction as supported by the current implementation and device permissions.
+
+### Mobile experience screenshots
+
+The screenshots below are from the Human-OS Android application shared by the project maintainer. They show the current product interface, rather than conceptual mockups.
+
+> **Screenshot assets are being prepared for repository upload.** Until the original image files are committed, use the maintainer-shared captures as the visual reference; this README does not embed placeholder or fabricated screenshots.
+
+| Experience | What it demonstrates |
+|---|---|
+| Nova Chat | Mobile assistant header, online state, conversation bubble, response state, quick actions, and voice controls. |
+| Neural Galaxy | Mobile memory graph, 2D / 3D switch, memory-domain filters, node connections, zoom controls, and bottom navigation. |
+| Human-OS app identity | Android app icon and launcher presence. |
+
 ## Safety and user authority
 
 Human-OS is designed around a strict separation between intelligence and authority. The model can reason and propose; the application must independently enforce identity, scoped permissions, risk checks, confirmation, and auditability before consequential actions. An LLM API key is not permission to spend money, reveal credentials, or operate a device.
