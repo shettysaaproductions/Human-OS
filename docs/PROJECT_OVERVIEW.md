@@ -42,17 +42,25 @@ The user remains the decision-maker. The agent supports action; it does not own 
 
 The product vision includes integrations with supported device capabilities and external software. Access must be capability-based, permissioned, visible, and revocable. Actual compatibility depends on hardware, operating-system version, platform policy, integration APIs, and implementation status.
 
-## 6. Intelligence is not authority
+## 6. Portable hardware and device embodiments
+
+The mobile app is the current primary experience. The maintainer reports that it already uses phone microphone, speaker/audio, and camera capabilities, subject to platform permissions and device availability.
+
+The broader vision is to make Human-OS portable to compatible hardware: dedicated AI companions, smart displays, desktops, robotics platforms, embedded devices, and connected accessories or appliances. A hardware abstraction layer and device adapters should let the same personal agent use each device's supported sensors, outputs, compute, and controls without assuming universal compatibility.
+
+A smart charger or dock, for example, could host a limited assistant surface only if it exposes the required compute, connectivity, and supported APIs. A robot requires a separate robotics runtime and safety controller. These are future integration targets, not claims of current universal support.
+
+## 7. Intelligence is not authority
 
 A user-selected model or API key supplies reasoning capability. It does not authorize spending money, using credentials, sending messages, deleting data, or controlling hardware.
 
 The application must enforce identity, least-privilege permissions, risk policies, confirmations, and audit trails. See [Agency, Permissions, and Safety Boundaries](AGENCY_AND_SAFETY.md).
 
-## 7. Emergency stop
+## 8. Emergency stop
 
 The product requirements include a prominent **Mark Nova DEAD** kill switch intended to stop agent loops, tool execution, proactive jobs, and connected sessions where supported. This must be implemented and tested across workers and integrations before being claimed as a verified feature. It is separate from deleting stored memories or account data.
 
-## 8. What Human-OS is not
+## 9. What Human-OS is not
 
 - It is not a claim to have created artificial consciousness.
 - It does not guarantee that users will achieve every goal or dream.
@@ -61,7 +69,7 @@ The product requirements include a prominent **Mark Nova DEAD** kill switch inte
 - It is not yet a mature, community-adopted open-source platform.
 - It is not a guarantee that every feature in the product vision is currently enabled in production.
 
-## 9. How to evaluate the project
+## 10. How to evaluate the project
 
 A useful evaluation should inspect:
 1. The actual implementation in `backend/src/` and `mobile/`.
