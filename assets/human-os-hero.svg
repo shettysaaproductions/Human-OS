@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+<title id="title">Human-OS — your personal AI, connected to your world</title><desc id="desc">A luminous violet neural core connects memories, goals, relationships, interests, and daily routines.</desc>
+<defs>
+ <radialGradient id="bg"><stop stop-color="#25164b"/><stop offset="1" stop-color="#080a14"/></radialGradient>
+ <linearGradient id="core" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#bca4ff"/><stop offset=".5" stop-color="#8057f5"/><stop offset="1" stop-color="#3bd5e8"/></linearGradient>
+ <linearGradient id="line" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9a7cff"/><stop offset="1" stop-color="#43d8e7"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1200" height="520" rx="30" fill="url(#bg)"/>
+<g opacity=".22" stroke="#9b87ff"><path d="M0 80H1200M0 160H1200M0 240H1200M0 320H1200M0 400H1200M100 0V520M200 0V520M300 0V520M900 0V520M1000 0V520M1100 0V520"/></g>
+<g fill="none" stroke="url(#line)" stroke-width="2.5" opacity=".82">
+<path d="M600 252L420 125L270 88M600 252L390 345L235 408M600 252L790 105L965 88M600 252L830 355L1005 430M600 252L600 65M600 252L600 445"/>
+<path d="M420 125L320 220L175 255M790 105L900 210L1080 235M390 345L300 455M830 355L930 280L1090 320" opacity=".5"/>
+</g>
+<g filter="url(#glow)">
+<circle cx="600" cy="252" r="83" fill="#6d4de5" opacity=".22"/><circle cx="600" cy="252" r="57" fill="url(#core)"/><circle cx="600" cy="252" r="37" fill="#17122e"/><path d="M580 253c12-25 25-25 39-1 11 19 22 15 28-1M590 229c8 11 16 11 24 0M590 275c9-10 18-10 27 0" fill="none" stroke="#d9d0ff" stroke-width="4" stroke-linecap="round"/>
+</g>
+<g fill="#111629" stroke="#9c83ff" stroke-width="2">
+<rect x="170" y="55" width="200" height="66" rx="18"/><rect x="125" y="375" width="220" height="66" rx="18"/>
+<rect x="830" y="55" width="220" height="66" rx="18"/><rect x="890" y="400" width="220" height="66" rx="18"/>
+<rect x="510" y="20" width="180" height="54" rx="16"/><rect x="510" y="445" width="180" height="54" rx="16"/>
+</g>
+<g fill="#f3efff" font-family="Inter,Arial,sans-serif" font-size="21" font-weight="600" text-anchor="middle">
+<text x="270" y="96">MEMORY</text><text x="235" y="416">ROUTINES</text><text x="940" y="96">INTERESTS</text><text x="1000" y="441">GOALS</text><text x="600" y="54" font-size="18">RELATIONSHIPS</text><text x="600" y="479" font-size="18">DISCOVERY</text>
+</g>
+<g fill="#a995ff" stroke="#e6ddff" stroke-width="2">
+<circle cx="420" cy="125" r="10"/><circle cx="270" cy="88" r="7"/><circle cx="390" cy="345" r="10"/><circle cx="235" cy="408" r="7"/><circle cx="790" cy="105" r="10"/><circle cx="965" cy="88" r="7"/><circle cx="830" cy="355" r="10"/><circle cx="1005" cy="430" r="7"/><circle cx="600" cy="65" r="8"/><circle cx="600" cy="445" r="8"/>
+</g>
+<text x="600" y="510" fill="#9f9bb6" font-family="Inter,Arial,sans-serif" font-size="12" text-anchor="middle">A product vision for a personal, permission-aware AI companion</text>
+</svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" role="img" aria-labelledby="title desc">
+<title id="title">Human-OS Cognitive Memory Engine</title>
+<desc id="desc">A layered connected-memory network linking people, experiences, goals, routines, and interests around a central personal context node.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#090d1c"/><stop offset="1" stop-color="#17102d"/></linearGradient>
+ <linearGradient id="core" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a78bfa"/><stop offset="1" stop-color="#38bdf8"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <style>
+ .h{font:700 31px system-ui,sans-serif;fill:#f8fafc}.sub{font:400 16px system-ui,sans-serif;fill:#a5b4fc}.lab{font:600 16px system-ui,sans-serif;fill:#e5e7eb}.small{font:400 13px system-ui,sans-serif;fill:#aab4ce}.edge{fill:none;stroke-width:2.2;opacity:.7}.node{stroke:#e9d5ff;stroke-width:1.5}
+ </style>
+</defs>
+<rect width="1200" height="680" rx="28" fill="url(#bg)"/>
+<circle cx="600" cy="350" r="255" fill="none" stroke="#64748b" stroke-opacity=".15" stroke-width="1.5" stroke-dasharray="4 9"/>
+<circle cx="600" cy="350" r="185" fill="none" stroke="#8b5cf6" stroke-opacity=".18" stroke-width="1.5" stroke-dasharray="3 8"/>
+<text x="58" y="70" class="h">COGNITIVE MEMORY ENGINE</text>
+<text x="60" y="100" class="sub">A connected map of the person's world</text>
+<g opacity=".92">
+ <path class="edge" stroke="#60a5fa" d="M600 350L370 210L210 160M370 210L300 340M370 210L455 105"/>
+ <path class="edge" stroke="#f472b6" d="M600 350L820 195L1010 145M820 195L920 315M820 195L1010 420"/>
+ <path class="edge" stroke="#a78bfa" d="M600 350L410 500L220 550M410 500L520 590M410 500L300 420"/>
+ <path class="edge" stroke="#34d399" d="M600 350L800 500L980 560M800 500L900 420M800 500L700 610"/>
+ <path class="edge" stroke="#fbbf24" stroke-dasharray="7 7" d="M210 160L920 315M300 340L900 420M455 105L700 610M220 550L1010 420"/>
+ <path class="edge" stroke="#c084fc" stroke-dasharray="4 7" d="M300 340L520 590L920 315"/>
+</g>
+<g filter="url(#glow)">
+ <circle cx="600" cy="350" r="73" fill="#1e1b4b" stroke="url(#core)" stroke-width="4"/>
+ <circle cx="600" cy="350" r="54" fill="none" stroke="#c4b5fd" stroke-opacity=".6" stroke-width="1.5"/>
+ <text x="600" y="344" text-anchor="middle" class="lab">PERSONAL</text><text x="600" y="367" text-anchor="middle" class="lab">CONTEXT</text>
+ <g fill="#60a5fa"><circle cx="370" cy="210" r="23"/><circle cx="210" cy="160" r="13"/><circle cx="300" cy="340" r="16"/><circle cx="455" cy="105" r="13"/></g>
+ <g fill="#f472b6"><circle cx="820" cy="195" r="23"/><circle cx="1010" cy="145" r="13"/><circle cx="920" cy="315" r="16"/><circle cx="1010" cy="420" r="13"/></g>
+ <g fill="#a78bfa"><circle cx="410" cy="500" r="23"/><circle cx="220" cy="550" r="13"/><circle cx="520" cy="590" r="16"/><circle cx="300" cy="420" r="13"/></g>
+ <g fill="#34d399"><circle cx="800" cy="500" r="23"/><circle cx="980" cy="560" r="13"/><circle cx="900" cy="420" r="16"/><circle cx="700" cy="610" r="13"/></g>
+</g>
+<g class="lab">
+ <text x="325" y="177">MEMORIES</text><text x="130" y="132" class="small">Events</text><text x="265" y="376" class="small">Experiences</text><text x="422" y="78" class="small">Timeline</text>
+ <text x="790" y="160">RELATIONSHIPS</text><text x="1000" y="118" class="small">People</text><text x="934" y="347" class="small">Connections</text><text x="1000" y="454" class="small">Family</text>
+ <text x="365" y="466">GOALS &amp; ROUTINES</text><text x="135" y="588" class="small">Habits</text><text x="505" y="630" class="small">Goals</text><text x="255" y="451" class="small">Daily life</text>
+ <text x="770" y="468">INTERESTS</text><text x="970" y="590" class="small">Learning</text><text x="910" y="397" class="small">Skills</text><text x="680" y="644" class="small">Ideas</text>
+</g>
+<rect x="60" y="620" width="260" height="34" rx="17" fill="#312e81" stroke="#818cf8" stroke-opacity=".6"/>
+<text x="190" y="642" text-anchor="middle" class="small">Conceptual model · not to scale</text>
+<text x="1140" y="642" text-anchor="end" class="small">Human-OS · Nova</text>
+</svg>
