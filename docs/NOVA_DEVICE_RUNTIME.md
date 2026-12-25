@@ -54,6 +54,10 @@ This is an adapter foundation, not a production device fleet manager.
 - The API exposes the catalog and the authenticated user's in-process registrations; it does not expose a public endpoint to execute physical actions.
 - The emergency-stop state here is a backend prototype, not a replacement for a physical emergency stop or a durable, distributed kill switch.
 
+## Phase 2: Android device adapter
+
+The Expo mobile app now includes a local Android adapter and Device Runtime screen. It inspects native camera, microphone, and notification permission states; exposes speaker/display/haptics capability status; requests sensitive permissions only after a user tap; and provides a haptics test. It also checks the backend capability catalog. This is local device readiness, not durable cloud pairing or remote hardware execution. See [Nova Android Device Adapter](NOVA_ANDROID_DEVICE_ADAPTER.md).
+
 ## Next engineering milestones
 
 1. Durable device identity: pairing, credentials, ownership, revocation, and device inventory in the database.
