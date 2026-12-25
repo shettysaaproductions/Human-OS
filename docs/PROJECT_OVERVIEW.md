@@ -1,98 +1,75 @@
 # Human-OS — Project Overview
 
-> A persistent, memory-centric AI companion platform, explored through the Nova experience.
+> **Your brain. Your rules. Your AI.** A mobile-first personal agent designed to help people connect their world and move their dreams forward.
 
 - **Project:** Human-OS
+- **Default agent identity:** Nova (renameable and personalizable)
 - **Maintainer:** [@shettysaaproductions](https://github.com/shettysaaproductions)
 - **Stage:** Early-stage independent development / personal alpha
-- **Audience:** Developers interested in memory-centric assistants, agent orchestration, and mobile AI products
+- **Audience:** Developers exploring personal AI agents, connected memory, mobile AI, and permission-aware tool execution
 
-## 1. The problem being explored
+## 1. The ambition
 
-Many assistant products are optimized for a single interaction: ask a question, receive an answer, and move on. That interaction model can make it difficult to preserve meaningful context across time.
+Human-OS is intended to be more than a chatbot. It is a personal operating system centered on an agent that can maintain useful context, understand what a person is working toward, and help translate ambitions into practical steps.
 
-Human-OS explores how an assistant might maintain continuity through:
+The product promise is not that software can guarantee anyone's dreams. It is that a useful, personalized agent can help a person plan, learn, explore options, notice connections, and follow through.
 
-- durable, user-controlled memory;
-- structured facts and evolving life context;
-- context assembly before response generation;
-- background processing for tasks that should not block a conversation;
-- model-provider resilience and operational diagnostics.
+## 2. Nova: one personal agent, many ways to reach it
 
-The project is not claiming to solve memory, personalization, or autonomy in a general way. It is a practical engineering effort to test these ideas in a working mobile-and-backend codebase.
+Nova is the default agent identity built on Human-OS. The person should be able to rename and personalize it, configure the model that powers it where supported, and choose which capabilities it may use.
 
-## 2. Product concept: Nova
+The product direction includes a persistent companion experience, a mobile app, and channel adapters for supported services such as WhatsApp and Telegram. Each channel requires its own supported integration, account linking, permissions, and platform compliance. Universal access from installation alone is not promised.
 
-Nova is the assistant experience built on top of Human-OS.
+## 3. Connected cognitive memory
 
-The intended experience is not simply a chatbot with a larger prompt. It is a system that can use relevant stored context, understand that facts and goals can change, and support continuity between interactions.
+Human-OS explores a layered tree-and-graph memory model that connects people, experiences, interests, routines, preferences, and goals. The Neural Galaxy is the visual interface for exploring those connections.
 
-The design goal is useful assistance—not simulated sentience. Nova is software, and its memory, reasoning, and background actions must remain inspectable, bounded, and subject to user control.
+The intended value is context: a question about a current project may relate to a past idea, a skill the person wants to learn, a goal they set, or a person they know. Connected memory aims to make those relationships available to the assistant when relevant.
 
-## 3. Core design principles
+## 4. Help turn dreams into action
 
-### Continuity over isolated sessions
+The agent is intended to help users:
+- clarify what they want to achieve;
+- break ambitions into milestones and practical next steps;
+- create routines and reminders;
+- identify skills, resources, and people that may help;
+- connect interests and opportunities across domains;
+- review progress and adapt plans when circumstances change.
 
-Relevant context should be available when it helps, without blindly replaying an entire conversation history.
+The user remains the decision-maker. The agent supports action; it does not own the person's goals.
 
-### Structured memory over indiscriminate logging
+## 5. Device and software capabilities
 
-Facts, events, preferences, goals, and relationships have different meanings and lifecycles. They should not all be treated as interchangeable text.
+The product vision includes integrations with supported device capabilities and external software. Access must be capability-based, permissioned, visible, and revocable. Actual compatibility depends on hardware, operating-system version, platform policy, integration APIs, and implementation status.
 
-### Deterministic boundaries for consequential actions
+## 6. Intelligence is not authority
 
-Model-generated suggestions should not silently become irreversible actions. Critical operations need explicit validation, authorization, idempotency, and clear outcomes.
+A user-selected model or API key supplies reasoning capability. It does not authorize spending money, using credentials, sending messages, deleting data, or controlling hardware.
 
-### Responsive conversations
+The application must enforce identity, least-privilege permissions, risk policies, confirmations, and audit trails. See [Agency, Permissions, and Safety Boundaries](AGENCY_AND_SAFETY.md).
 
-Expensive extraction, reflection, and maintenance work should be separated from the user-facing response path wherever possible.
+## 7. Emergency stop
 
-### Provider resilience
+The product requirements include a prominent **Mark Nova DEAD** kill switch intended to stop agent loops, tool execution, proactive jobs, and connected sessions where supported. This must be implemented and tested across workers and integrations before being claimed as a verified feature. It is separate from deleting stored memories or account data.
 
-The application should be able to handle timeouts, rate limits, provider failures, and configuration changes without confusing a failed request with a successful one.
-
-### Privacy and user control
-
-Personal context is sensitive by nature. Data minimization, access control, deletion correctness, and careful handling of credentials are core engineering requirements—not optional polish.
-
-## 4. Capability areas
-
-| Capability area | What it is intended to do | Maturity note |
-|---|---|---|
-| Conversation orchestration | Coordinate the user message, context, model call, and response. | Present in the codebase; verify end-to-end behavior per release. |
-| Memory services | Store and retrieve durable context and selected life events. | Multiple memory components and data structures are documented. |
-| Context assembly | Supply relevant memory and situational context to response generation. | Implemented components exist; quality requires ongoing evaluation. |
-| Life-state tracking | Represent goals, reminders, and evolving user context. | Components exist; correctness and edge cases remain important. |
-| Background processing | Run extraction, follow-up, and reflection work asynchronously. | Services and queue-related work are present; operational guarantees need monitoring. |
-| Model routing | Select providers/capabilities and handle failover. | Routing and resilience code exists; live provider availability depends on deployment configuration. |
-| Mobile client | Deliver the companion experience. | React Native / Expo app is present; device-level validation is release-specific. |
-| Diagnostics and operations | Help maintainers inspect system health and deployment state. | Scripts, reports, and workflows exist; reports can be historical snapshots. |
-
-## 5. What Human-OS is not
+## 8. What Human-OS is not
 
 - It is not a claim to have created artificial consciousness.
-- It is not a clinically validated mental-health product or a substitute for professional care.
-- It is not a general-purpose autonomous agent with unrestricted authority over user accounts or devices.
+- It does not guarantee that users will achieve every goal or dream.
+- It is not unrestricted or covert access to all device hardware or software.
+- It is not a general-purpose autonomous agent with unlimited authority.
 - It is not yet a mature, community-adopted open-source platform.
-- It is not a guarantee that every feature described in historical design documents is currently enabled in production.
+- It is not a guarantee that every feature in the product vision is currently enabled in production.
 
-## 6. Who may find the project interesting
+## 9. How to evaluate the project
 
-- Developers exploring persistent memory for AI assistants.
-- Engineers working on context assembly and retrieval.
-- Builders interested in asynchronous agent workflows.
-- Mobile developers integrating AI backends.
-- Maintainers thinking about provider failover, deletion guarantees, and operational safety.
-
-## 7. How to evaluate the project
-
-A useful evaluation should go beyond reading feature names. Inspect:
-
+A useful evaluation should inspect:
 1. The actual implementation in `backend/src/` and `mobile/`.
 2. Database migrations and data ownership boundaries.
 3. Tests for memory correctness, identity isolation, and deletion.
 4. Provider routing and failure handling.
-5. Deployment workflows and their required secrets.
-6. Known issues and device-level verification reports.
+5. Channel integrations and their platform permissions.
+6. Emergency-stop behavior across API requests, workers, and connected channels.
+7. Deployment workflows and their required secrets.
 
-The project should earn trust through reproducible behavior and clear limitations—not through ambitious wording alone.
+Human-OS should earn trust through reproducible behavior, clear controls, and honest release evidence—not ambitious wording alone.
