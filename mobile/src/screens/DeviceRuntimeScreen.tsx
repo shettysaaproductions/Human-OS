@@ -43,8 +43,12 @@ export function DeviceRuntimeScreen() {
       const local = await androidDeviceAdapter.inspect();
       setSnapshot(local);
       try {
-        const catalog = await androidDeviceAdapter.getCloudCatalog();
+        const [catalog, devices] = await Promise.all([
+          androidDeviceAdapter.getCloudCatalog(),
+          androidDeviceAdapter.getPairedDevices(),
+        ]);
         setCloudCatalog(catalog);
+        setPairedDevice(devices.find((device: any) => device.device_id === local.deviceId) || null);
         setCloudError('');
       } catch {
         setCloudError('Cloud runtime is currently unreachable. Local permission status is still available.');
