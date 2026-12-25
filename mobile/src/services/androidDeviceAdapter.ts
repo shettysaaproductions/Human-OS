@@ -154,6 +154,11 @@ export const androidDeviceAdapter = {
     return response.data;
   },
 
+  async getPairedDevices(): Promise<any[]> {
+    const response = await api.get('/devices/paired');
+    return response.data.devices || [];
+  },
+
   async getCloudCatalog(): Promise<any> {
     const response = await api.get('/devices/catalog');
     return response.data;
