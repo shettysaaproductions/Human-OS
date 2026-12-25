@@ -51,6 +51,21 @@ Human-OS is intended to let people choose and configure the model intelligence t
 
 But **the brain is not the authority**. A model key is not a bank mandate, a device permission, or blanket consent. Human-OS must independently enforce identity, scoped permissions, risk checks, and confirmation before consequential actions.
 
+## Beyond the phone: an AI that can inhabit hardware
+
+Human-OS is intended to become a portable personal intelligence layer that can move with the person across compatible devices. The mobile app is the first home and control center, not the only possible form factor.
+
+The long-term vision includes:
+- **Dedicated AI companions:** Devices with microphones, speakers, physical controls, and optional displays.
+- **Smart displays and desktops:** A visual and voice presence for plans, reminders, context, and conversations.
+- **Robotics platforms:** A Nova-powered robot could combine perception, conversation, navigation, and movement through isolated hardware adapters and independent safety controllers.
+- **Connected appliances and accessories:** Purpose-built devices such as smart chargers, docks, or other connected accessories could host limited Nova experiences where compute, connectivity, and manufacturer APIs support them.
+- **Embedded and edge systems:** Local or hybrid runtimes could support selected functions with lower latency or limited connectivity.
+
+The architectural goal is **one personal agent identity and memory, many compatible embodiments**. A hardware abstraction layer should describe each device's available capabilities and translate typed agent requests into device-specific operations. Nova must never assume every device has the same sensors, outputs, compute, or permissions.
+
+This is a forward-looking compatibility vision, not a claim that Human-OS currently runs on every robot, charger, display, or appliance. Each target requires a supported runtime, hardware integration, security review, and real-device testing. A charger without an exposed compute environment or API cannot become an AI host just by installing an app.
+
 ## One agent, across your digital world
 
 The product direction is to make the same personal agent reachable from the Human-OS mobile app and supported messaging channels, including WhatsApp and Telegram where official platform APIs and policies permit.
