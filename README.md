@@ -41,7 +41,11 @@ Nova is designed to learn the context you choose to share: your routines, relati
 - **Cross-domain discovery:** Find useful links between different parts of your life—projects, skills, people, interests, and goals—to spark ideas and informed next steps.
 - **One agent, multiple channels:** The product direction is to make Nova reachable through the Human-OS mobile app and supported messaging channels such as WhatsApp and Telegram, subject to each platform's official APIs, account linking, permissions, availability, and policies. These integrations are not represented as universally available today.
 - **Multimodal interaction:** Text, voice, and video-call-style experiences as supported by the implementation, device, and platform permissions.
-- **Device and software integrations:** A permission-based capability system for supported hardware and software—such as camera, microphone, notifications, audio, haptics, and approved app integrations. Access is never assumed to be unrestricted or universal.
+- **Current phone hardware:** The maintainer reports that the mobile app already uses supported phone capabilities including microphone, speaker/audio output, and camera, subject to OS permissions and device support.
+- **Portable AI embodiment:** The long-term vision extends beyond phones to dedicated AI devices, smart displays, desktops, robotics platforms, and compatible connected appliances or accessories—including purpose-built smart chargers and docks.
+- **Hardware abstraction:** A common agent identity, memory, and policy layer should connect to device-specific adapters. Each device exposes only its declared capabilities, such as microphones, speakers, cameras, displays, buttons, sensors, or approved actuators.
+- **Local, cloud, or hybrid intelligence:** Compatible devices may run local models, use cloud models, or combine both according to compute, connectivity, privacy, latency, and energy constraints.
+- **Permissioned integrations:** Hardware and software access remains scoped, visible, revocable, and bounded by device and platform support.
 - **Your control stays yours:** Pause, revoke access, require confirmation, or trigger the emergency kill switch. Intelligence is not authority.
 
 ## The Human-OS mobile experience
@@ -62,6 +66,14 @@ The project maintainer has shared screenshots of the Android app showing Nova Ch
 | Nova Chat | Mobile assistant header, online state, conversation bubble, response state, quick actions, and voice controls. |
 | Neural Galaxy | Memory nodes and links, 2D / 3D switch, category filters, zoom controls, and bottom navigation. |
 | Human-OS app identity | Android app icon and launcher presence. |
+
+## Beyond the phone: one agent, many embodiments
+
+Human-OS is envisioned as a portable personal intelligence layer—not an assistant trapped inside one mobile app. The phone is the first home and control center; compatible devices could become additional ways to interact with the same agent.
+
+The long-term vision includes dedicated AI companions, smart displays, desktop devices, robotics platforms, and connected accessories or appliances. A smart display might expose a screen, microphone, and speaker; a robot may add sensors and movement; a smart charger or dock might expose status, buttons, indicator lights, charging telemetry, or a small display if its manufacturer provides supported APIs.
+
+A hardware abstraction layer (HAL) and device adapters should let Nova discover and use only the capabilities a particular device actually provides. Installation alone cannot turn arbitrary hardware into a capable robot: each target needs compatible compute, connectivity, supported interfaces, and device-specific engineering. These are future integration targets unless a working implementation is documented.
 
 ## Connected cognitive memory
 
@@ -116,7 +128,7 @@ This is a conceptual view of the intended product boundaries. Channel adapters, 
 | Channel adapters | Provide a consistent agent experience across supported interfaces where integrations are available. |
 | Model routing | Connect to configured model providers and handle provider failures. |
 | Permission engine | Separate model reasoning from user authorization and tool execution. |
-| Mobile experience | Deliver the companion interface on Android/iOS using React Native and Expo. |
+| Mobile experience | Deliver the companion interface on Android/iOS using React Native and Expo. |\n| Hardware abstraction | Provide a consistent, permissioned capability interface across supported phones, displays, desktops, robots, and connected devices. |\n| Device runtimes | Connect compatible edge hardware using local, cloud, or hybrid inference. |
 | Operations and diagnostics | Support migrations, health checks, logging, tests, and deployment workflows. |
 
 ## Current implementation vs. product vision
