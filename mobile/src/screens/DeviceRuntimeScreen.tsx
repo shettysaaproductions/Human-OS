@@ -41,6 +41,7 @@ export function DeviceRuntimeScreen() {
       const local = await androidDeviceAdapter.inspect();
       setSnapshot(local);
       try {
+        await androidDeviceAdapter.registerDevice(local);
         const catalog = await androidDeviceAdapter.getCloudCatalog();
         setCloudCatalog(catalog);
         setCloudError('');

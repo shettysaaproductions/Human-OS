@@ -141,6 +141,19 @@ export const androidDeviceAdapter = {
     Vibration.vibrate([0, 80, 60, 80]);
   },
 
+
+  async registerDevice(snapshot: AndroidDeviceSnapshot): Promise<any> {
+    const response = await api.post('/devices/register', {
+      deviceId: snapshot.deviceId,
+      name: snapshot.name,
+      kind: 'phone',
+      platform: snapshot.platform,
+      osVersion: snapshot.osVersion,
+      appVersion: snapshot.appVersion,
+    });
+    return response.data;
+  },
+
   async getCloudCatalog(): Promise<any> {
     const response = await api.get('/devices/catalog');
     return response.data;
