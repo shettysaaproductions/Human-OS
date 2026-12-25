@@ -22,6 +22,48 @@ flowchart TB
     LIFE --> DATA
 ```
 
+## Portable runtime and hardware abstraction vision
+
+The current repository documents a mobile client and backend. The longer-term architecture should separate the personal-agent core from the device it inhabits:
+
+```mermaid
+flowchart TB
+    PERSON[Person] --> CONTROL[Human-OS control app]
+    CONTROL --> ID[Agent identity, memory and policy]
+    ID --> ROUTER[Capability and device router]
+    ROUTER --> PHONE[Phone adapter]
+    ROUTER --> DISPLAY[Smart display adapter]
+    ROUTER --> DESKTOP[Desktop / edge adapter]
+    ROUTER --> ROBOT[Robotics adapter + safety controller]
+    ROUTER --> IOT[Connected appliance / accessory adapter]
+    ID --> CLOUD[Cloud model]
+    ID --> EDGE[Local / on-device model]
+```
+
+This is a target architecture, not a statement that all adapters exist today.
+
+### Hardware abstraction layer (HAL)
+
+Each device adapter should publish a trusted capability manifest: device identity, supported sensors and outputs, permission requirements, firmware/runtime version, safety constraints, and supported commands. The agent should call typed capabilities rather than arbitrary device APIs. Unknown capabilities must be unavailable by default.
+
+### Device classes
+
+| Device class | Possible capabilities, only when actually exposed |
+|---|---|
+| Phone | Camera, microphone, speaker, display, notifications, haptics, network. |
+| Smart display | Screen, microphone, speaker, touch/buttons, camera if present. |
+| Desktop / edge computer | Local inference, storage, microphone, speaker, camera, connected peripherals. |
+| Robotics platform | Sensors, movement, navigation, grippers or other actuators behind independent safety controls. |
+| Smart charger / dock / appliance | Status, buttons, indicator lights, charging telemetry, or display where manufacturer APIs expose them. |
+
+### Local, cloud, and hybrid intelligence
+
+Compatible devices may use a cloud model, a local model, or a hybrid approach. The choice depends on compute and memory capacity, latency, network availability, energy use, privacy, and operating cost. Provider credentials must not be exposed to untrusted firmware or model context.
+
+### Physical action safety
+
+Robotics and other actuators require deterministic bounds outside the language model: speed/force limits, obstacle checks where relevant, safe states on connectivity loss, hardware emergency stops, watchdogs, and human confirmation for high-impact actions. A language model must never be the sole safety controller.
+
 ## Main layers
 
 ### Mobile application
