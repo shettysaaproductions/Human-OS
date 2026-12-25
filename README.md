@@ -1,5 +1,7 @@
 <div align="center">
 
+![Human-OS — your personal AI, connected to your world](assets/human-os-hero.svg)
+
 # HUMAN-OS
 
 ### A persistent, memory-centric AI companion platform
@@ -50,7 +52,13 @@ These are product goals and capability areas at different stages of development.
 | Mobile experience | Provide the companion interface on Android/iOS using React Native and Expo. |
 | Operations and diagnostics | Support migrations, health checks, logging, tests, and deployment workflows. |
 
-See [the architecture guide](docs/ARCHITECTURE.md) for the system map and [the project overview](docs/PROJECT_OVERVIEW.md) for design principles and scope.
+See [the architecture guide](docs/ARCHITECTURE.md) for the system map, [the product vision](docs/PRODUCT_VISION.md) for the philosophy, and [the project overview](docs/PROJECT_OVERVIEW.md) for design principles and scope.
+
+### Connected cognitive memory
+
+![Conceptual connected-memory model](assets/cognitive-memory.svg)
+
+The Neural Galaxy is the in-app visualization concept for exploring memory nodes and their relationships. The diagram above is an explanatory illustration, not a screenshot or benchmark.
 
 ## Architecture at a glance
 
@@ -73,6 +81,12 @@ flowchart TD
 ```
 
 This is a conceptual view of the documented system boundaries, not a claim that every planned subsystem is complete or independently production-validated.
+
+## Safety and user authority
+
+Human-OS is designed around a strict separation between intelligence and authority. The model can reason and propose; the application must independently enforce identity, scoped permissions, risk checks, confirmation, and auditability before consequential actions. An LLM API key is not permission to spend money, reveal credentials, or operate a device.
+
+Read [Safety, Permissions, and Action Authority](docs/SAFETY_AND_AUTHORITY.md).
 
 ## Technology
 
@@ -125,7 +139,7 @@ Human-OS depends on external services and environment configuration. Do not expe
 
 ## Roadmap
 
-The roadmap is deliberately separated into implemented foundations, hardening work, and longer-term exploration. See [docs/ROADMAP.md](docs/ROADMAP.md).
+The product philosophy is documented in [docs/PRODUCT_VISION.md](docs/PRODUCT_VISION.md). The roadmap is deliberately separated into implemented foundations, hardening work, and longer-term exploration. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Contributing
 
