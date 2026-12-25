@@ -22,6 +22,8 @@
 
 ## Your brain, in your palms.
 
+**Your AI lives in your palm. If it ever stops following your heart, you can shut that brain down—instantly.**
+
 Your dreams deserve more than a list of reminders. They deserve an intelligent execution partner.
 
 **Human-OS** is a mobile-first personal AI operating system built around a persistent, customizable agent. **Nova** is its default identity—but it is your agent, so its name, personality, focus, and connected model can be yours to choose.
