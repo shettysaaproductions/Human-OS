@@ -16,17 +16,27 @@
 > **Maintainer:** [@shettysaaproductions](https://github.com/shettysaaproductions)  
 > **Adoption:** Currently used by the maintainer for development and testing; no external user base is claimed.
 
-## The idea
+## The idea: a personal operating system for your life
 
-Most AI chat experiences are organized around individual prompts and sessions. Human-OS explores a different product direction: an assistant that can maintain useful continuity across conversations by combining conversational context, persistent memory, structured life information, and background workflows.
+Human-OS explores a different direction for AI: not a disposable chatbot, but a **personal AI agent that learns the shape of your world over time**.
 
-The project is built around **Nova**, the companion experience within Human-OS.
+Its default companion is **Nova**—a name and identity the person can personalize or rename. The intended experience begins like a newborn entering a new world: it does not know your routines, preferences, ambitions, interests, or working style in advance. With permission and through ongoing interaction, it can learn from the context you choose to share, build a picture of what matters to you, and become more useful in the areas that matter in your life.
 
-The long-term question behind the project is simple:
+The goal is not to imitate a human being. It is to build a software companion whose usefulness can grow through relevant experience, connected memory, and user direction.
 
-**What would an AI assistant look like if it could remember relevant context, understand how that context changes, and help users follow through over time?**
+**The central question:** What if your AI assistant could understand not only what you ask today, but how today's question connects to the goals, people, interests, and experiences that matter to you?
 
-Human-OS is an experiment in building toward that idea. It is not presented as human-like consciousness, and its planned capabilities should not be confused with independently validated outcomes.
+## The Human-OS experience
+
+- **Personalized identity:** Nova is the default assistant identity, designed to be renamed and shaped by the person using it.
+- **Learning over time:** Build an evolving understanding of routines, preferences, interests, goals, dreams, and areas where the person wants to grow.
+- **Cognitive memory engine:** Explore a connected-memory model in which related experiences and facts link to one another across layers, like a navigable tree or knowledge network. The aim is to make context retrieval more relevant and efficient—not merely store a long transcript.
+- **Discover connections:** Use relationships between memories and interests to surface potentially useful connections, ideas, and next steps.
+- **Multiple interaction modes:** The product vision includes text chat, voice conversations, and video-call-style interaction.
+- **A present companion:** The vision includes an always-available assistant experience when enabled, designed around explicit permissions, user controls, and the practical limits of mobile operating systems.
+- **Device-aware assistance:** With explicit operating-system permissions, the app may interact with supported device capabilities such as camera, microphone, audio output, notifications, vibration/haptics, and display-related app features. This is not unrestricted hardware access; availability depends on the device, OS, permission state, and app implementation.
+
+These are product goals and capability areas at different stages of development. They should not be read as a claim that every interaction mode, always-on behavior, or hardware integration is currently implemented or enabled in production.
 
 ## What the system is designed to bring together
 
@@ -125,7 +135,9 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and expectations.
 
 ## License
 
-**No open-source license has been declared yet.** Until a license is added, the repository should not be treated as granting general permission to reuse, modify, or redistribute its code. See [the GitHub licensing guidance](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository).
+Human-OS is licensed under the **Apache License 2.0**. See [LICENSE](LICENSE).
+
+Apache-2.0 permits use, modification, and redistribution under its terms and includes an express patent license from contributors for patent claims necessarily infringed by their contributions. It does not grant rights to the project's trademarks or guarantee patent protection for the project itself. Third-party dependencies and assets remain subject to their own licenses.
 
 ---
 
