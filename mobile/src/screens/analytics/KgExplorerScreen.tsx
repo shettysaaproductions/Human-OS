@@ -2902,15 +2902,15 @@ function KgExplorerContent() {
 
           {/* Floating Compact HUD Zoom & Center Controls */}
           <View style={styles.compactHud}>
-            <TouchableOpacity style={styles.hudCircleBtn} onPress={handleZoomIn} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.hudCircleBtn} onPress={handleZoomIn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Zoom in on memory galaxy">
               <Text style={styles.hudCircleText}>＋</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.hudCircleBtn} onPress={handleZoomOut} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.hudCircleBtn} onPress={handleZoomOut} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Zoom out on memory galaxy">
               <Text style={styles.hudCircleText}>－</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.hudCircleBtn} onPress={handleResetView} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.hudCircleBtn} onPress={handleResetView} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Reset memory galaxy view">
               <Text style={[styles.hudCircleText, { fontSize: 13 }]}>⟲</Text>
             </TouchableOpacity>
           </View>
