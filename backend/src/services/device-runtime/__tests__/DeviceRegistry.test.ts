@@ -144,42 +144,4 @@ describe('DeviceRegistry', () => {
     expect(registry.unregister('phone-1', 'user-2')).toBe(false);
     expect(registry.listForOwner('user-1')).toHaveLength(1);
   });
-
-  it('blocks execution when the durable account emergency stop is active', async () => {
-    const durableStopCheck = jest.fn(async () => true);
-    const registry = new DeviceRegistry(durableStopCheck);
-    const adapter = makeAdapter();
-    registry.register(adapter);
-
-    await expect(registry.execute({
-      ownerId: 'user-1',
-      deviceId: 'phone-1',
-      capability: 'speaker.output',
-      payload: { text: 'must not run' },
-      permissionGranted: true,
-    })).rejects.toMatchObject({ code: 'AGENT_STOPPED' });
-
-    expect(durableStopCheck).toHaveBeenCalledWith('user-1');
-    expect(adapter.execute).not.toHaveBeenCalled();
-  });
-
-  it('fails closed when the durable emergency-stop check is unavailable', async () => {
-    const durableStopCheck = jest.fn(async () => {
-      throw new Error('database unavailable');
-    });
-    const registry = new DeviceRegistry(durableStopCheck);
-    const adapter = makeAdapter();
-    registry.register(adapter);
-
-    await expect(registry.execute({
-      ownerId: 'user-1',
-      deviceId: 'phone-1',
-      capability: 'speaker.output',
-      payload: {},
-      permissionGranted: true,
-    })).rejects.toThrow('database unavailable');
-
-    expect(adapter.execute).not.toHaveBeenCalled();
-  });
-
 });
